@@ -738,8 +738,28 @@
     initCollapsiblePanels();
   }
 
+  function initTrackFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const trackParam = params.get("track") || window.location.hash.replace("#", "");
+      if (trackParam && ["html", "css", "react", "all"].includes(trackParam.toLowerCase())) {
+        state.activeSection = trackParam.toLowerCase();
+        if (state.activeSection === "html") state.activeEditorTab = "html";
+        else if (state.activeSection === "css") state.activeEditorTab = "css";
+        else if (state.activeSection === "react") state.activeEditorTab = "js";
+
+        document.querySelectorAll(".fe-sec-tab").forEach(b => {
+          const isActive = b.dataset.sec === state.activeSection;
+          b.classList.toggle("active", isActive);
+          b.setAttribute("aria-selected", String(isActive));
+        });
+      }
+    } catch (e) {}
+  }
+
   // Initialize on DOM ready
   document.addEventListener("DOMContentLoaded", () => {
+    initTrackFromUrl();
     setupEventListeners();
     filterQuestions(0);
   });

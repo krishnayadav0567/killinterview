@@ -177,11 +177,11 @@
     if (!grid) return;
     const technologyCards = [
       { name: "Java", description: "Build strong fundamentals and explain what happens inside the JVM.", icon: "☕", active: true, href: "topics.html" },
+      { name: "HTML", description: "Semantic structure, accessibility, and browser document behavior.", icon: "<>", active: true, href: "frontend-practice.html?track=html", topicCount: 3, questionCount: 60, buttonText: "Practice HTML (60 Qs)" },
+      { name: "CSS", description: "Layout, responsive design, and maintainable styling systems.", icon: "#", active: true, href: "frontend-practice.html?track=css", topicCount: 3, questionCount: 60, buttonText: "Practice CSS (60 Qs)" },
+      { name: "React.js", description: "Components, hooks, rendering, and state management.", icon: "⚛", active: true, href: "frontend-practice.html?track=react", topicCount: 3, questionCount: 60, buttonText: "Practice React (60 Qs)" },
+      { name: "JavaScript", description: "Language fundamentals, async behavior, and browser execution.", icon: "JS", active: true, href: "frontend-practice.html?track=react", topicCount: 3, questionCount: 60, buttonText: "Practice JS & React" },
       { name: "Spring Boot", description: "Dependency injection, web APIs, data access, and production patterns.", icon: "SB" },
-      { name: "JavaScript", description: "Language fundamentals, async behavior, and browser execution.", icon: "JS" },
-      { name: "React.js", description: "Components, hooks, rendering, and state management.", icon: "⚛" },
-      { name: "HTML", description: "Semantic structure, accessibility, and browser document behavior.", icon: "<>" },
-      { name: "CSS", description: "Layout, responsive design, and maintainable styling systems.", icon: "#" },
       { name: "Node.js", description: "Event-driven servers, streams, and backend JavaScript.", icon: "N" },
       { name: "SQL", description: "Queries, data modeling, joins, and transaction thinking.", icon: "DB" },
       { name: "MongoDB", description: "Document modeling, indexes, and practical NoSQL trade-offs.", icon: "M" },
@@ -189,13 +189,16 @@
     ];
     grid.innerHTML = technologyCards.map((card) => {
       const available = card.active;
-      const topicCount = available ? topics().length : 0;
-      const questionCount = available ? learningQuestions().length + (window.JAVA_QUIZ_QUESTIONS || []).length : 0;
+      const topicCount = available ? (card.topicCount || topics().length) : 0;
+      const questionCount = available ? (card.questionCount || learningQuestions().length + (window.JAVA_QUIZ_QUESTIONS || []).length) : 0;
+      const completionText = card.href && card.href.includes("frontend")
+        ? (window.DIMFrontendStorage ? `${window.DIMFrontendStorage.getStats().percentage}%` : "0%")
+        : (available ? "0%" : "—");
       return `<article class="technology-card ${available ? "technology-card-active" : "technology-card-disabled"}">
         <div class="technology-card-top"><span class="technology-icon">${escapeHTML(card.icon)}</span>${available ? "<span class=\"card-status card-status-ready\">Available now</span>" : "<span class=\"card-status\">Coming soon</span>"}</div>
         <h3>${escapeHTML(card.name)}</h3><p>${escapeHTML(card.description)}</p>
-        <div class="technology-meta"><span><strong>${topicCount || "—"}</strong><small>Topics</small></span><span><strong>${questionCount || "—"}</strong><small>Questions</small></span><span><strong>${available ? "0%" : "—"}</strong><small>Complete</small></span></div>
-        ${available ? `<a class="button button-card" href="${card.href}">Start learning <span aria-hidden="true">→</span></a>` : `<span class="button button-card button-disabled" aria-disabled="true">Path in progress</span>`}
+        <div class="technology-meta"><span><strong>${card.topicCount ? `${card.topicCount} Levels` : (topicCount || "—")}</strong><small>${card.topicCount ? "Difficulty" : "Topics"}</small></span><span><strong>${questionCount || "—"}</strong><small>Questions</small></span><span><strong>${completionText}</strong><small>Complete</small></span></div>
+        ${available ? `<a class="button button-card" href="${card.href}">${card.buttonText || "Start learning"} <span aria-hidden="true">→</span></a>` : `<span class="button button-card button-disabled" aria-disabled="true">Path in progress</span>`}
       </article>`;
     }).join("");
     const topicCount = document.getElementById("hero-topic-count");
