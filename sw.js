@@ -1,4 +1,4 @@
-const CACHE_NAME = "developer-interview-master-v24";
+const CACHE_NAME = "developer-interview-master-v26";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const APP_SHELL = [
   "./topic.html",
   "./quiz.html",
   "./practice.html",
+  "./frontend-practice.html",
   "./progress.html",
   "./login.html",
   "./manifest.webmanifest",
@@ -15,11 +16,13 @@ const APP_SHELL = [
   "./css/quiz.css",
   "./css/progress.css",
   "./css/practice.css",
+  "./css/frontend-practice.css",
   "./css/login.css",
   "./js/app.js",
   "./js/firebase-config.js",
   "./js/firebase-auth.js",
   "./js/storage.js",
+  "./js/frontend-storage.js",
   "./js/auth-config.js",
   "./js/auth.js",
   "./js/topics.js",
@@ -27,6 +30,8 @@ const APP_SHELL = [
   "./js/quiz.js",
   "./js/progress.js",
   "./js/practice.js",
+  "./js/frontend-practice.js",
+  "./data/frontend/practice-questions.js",
   "./data/java-topics.js",
   "./data/java/practice-config.js",
   "./data/java/practice-questions.js",
@@ -48,6 +53,7 @@ const APP_SHELL = [
   "./data/java/multithreading/what-is.js",
   "./data/java/multithreading/why.js",
   "./data/java/multithreading/how-it-works.js",
+  "./data/java/multithreading/easy-answers.js",
   "./data/java/multithreading/quiz-output.js",
   "./data/java/multithreading/quiz-what.js",
   "./data/java/multithreading/quiz-why.js",
@@ -56,50 +62,61 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+    ).then(() => self.clients.claim())
+  );
 });
 
+// Network-first strategy for navigation and core assets so updates appear immediately
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  event.respondWith((async () => {
-    const url = new URL(event.request.url);
-    const isPracticeAsset = [
-      "/practice.html",
-      "/css/practice.css",
-      "/js/practice.js",
-      "/data/java/practice-questions.js",
-      "/data/java/practice-config.js"
-    ].includes(url.pathname);
-    const cacheRequest = isPracticeAsset ? event.request : new Request(url.origin + url.pathname);
-    if (isPracticeAsset) {
-      try {
-        const response = await fetch(event.request, { cache: "no-store" });
+
+  const url = new URL(event.request.url);
+  const isHtmlOrScript = event.request.mode === "navigate"
+    || url.pathname === "/"
+    || url.pathname.endsWith(".html")
+    || url.pathname.endsWith(".js")
+    || url.pathname.endsWith(".css");
+
+  if (isHtmlOrScript && url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request, { cache: "no-cache" })
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+          if (event.request.mode === "navigate") return caches.match("./index.html");
+          return new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+        })
+    );
+    return;
+  }
+
+  // Fallback cache-first for images/icons
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((response) => {
         if (response.ok && url.origin === self.location.origin) {
-          const cache = await caches.open(CACHE_NAME);
-          cache.put(cacheRequest, response.clone());
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      } catch (error) {
-        const cachedPracticeAsset = await caches.match(cacheRequest);
-        if (cachedPracticeAsset) return cachedPracticeAsset;
-      }
-    }
-    const cached = await caches.match(cacheRequest);
-    if (cached) return cached;
-    try {
-      const response = await fetch(event.request);
-      if (response.ok && url.origin === self.location.origin) {
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(cacheRequest, response.clone());
-      }
-      return response;
-    } catch (error) {
-      if (event.request.mode === "navigate") return caches.match("./index.html");
-      return new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
-    }
-  })());
+      });
+    })
+  );
 });
