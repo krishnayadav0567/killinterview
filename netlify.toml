@@ -15,3 +15,9 @@
   to = "/.netlify/functions/java-judge"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/api/frontend/submit"
+  to = "/.netlify/functions/frontend-submit"
+  status = 200
+  force = true

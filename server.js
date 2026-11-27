@@ -216,14 +216,72 @@ function serveStatic(request, response, pathname) {
   });
 }
 
+async function handleFrontendSubmission(request, response) {
+  try {
+    const payload = await readJsonBody(request);
+    const { questionId, level, category, code, testResults = [], isAccepted = false, userId = "anonymous" } = payload;
+    if (!questionId) {
+      sendJson(response, 400, { error: "questionId is required" });
+      return;
+    }
+    const submissionId = "fe-sub-" + Date.now() + "-" + Math.random().toString(36).substring(2, 8);
+    const timestamp = new Date().toISOString();
+    const record = {
+      submissionId,
+      userId,
+      questionId,
+      level,
+      category,
+      code,
+      testResults,
+      isAccepted: Boolean(isAccepted),
+      passCount: (testResults || []).filter(r => r && r.passed).length,
+      totalCount: (testResults || []).length,
+      savedAt: timestamp
+    };
+
+    const filePath = path.join(ROOT_DIR, "data", "frontend-submissions.json");
+    let existing = [];
+    try {
+      if (fs.existsSync(filePath)) {
+        existing = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      }
+    } catch (e) {
+      existing = [];
+    }
+    existing.unshift(record);
+    if (existing.length > 500) existing = existing.slice(0, 500);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(existing, null, 2), "utf8");
+
+    sendJson(response, 200, {
+      success: true,
+      submissionId,
+      savedAt: timestamp,
+      isAccepted: record.isAccepted,
+      passCount: record.passCount,
+      totalCount: record.totalCount,
+      message: record.isAccepted ? "Solution accepted and stored successfully!" : "Submission recorded."
+    });
+  } catch (err) {
+    sendJson(response, 500, { error: "Failed to save submission", message: err.message });
+  }
+}
+
 const server = http.createServer(async (request, response) => {
   const requestUrl = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   response.req = request;
   const isPracticeApi = requestUrl.pathname === "/api/java/compile"
     || requestUrl.pathname === "/api/java/judge"
-    || requestUrl.pathname === "/api/java/check";
+    || requestUrl.pathname === "/api/java/check"
+    || requestUrl.pathname === "/api/frontend/submit"
+    || requestUrl.pathname === "/.netlify/functions/frontend-submit";
   if (request.method === "OPTIONS" && isPracticeApi) {
     sendCorsPreflight(response);
+    return;
+  }
+  if (request.method === "POST" && (requestUrl.pathname === "/api/frontend/submit" || requestUrl.pathname === "/.netlify/functions/frontend-submit")) {
+    await handleFrontendSubmission(request, response);
     return;
   }
   if (request.method === "POST" && requestUrl.pathname === "/api/java/compile") {

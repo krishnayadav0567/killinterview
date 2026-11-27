@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="description" content="Practice 180 Frontend Interview Questions in HTML, CSS, and React with live code preview and automated test verification." />
+  <title>Frontend Practice Ground (HTML, CSS, React) | Developer Interview Master</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/frontend-practice.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+</head>
+<body class="frontend-practice-page" data-page="frontend-practice">
+
+  <!-- Top Global Navigation Bar -->
+  <header class="fe-top-bar">
+    <div class="fe-brand-group">
+      <a href="index.html" aria-label="Developer Interview Master Home">
+        <span class="brand-mark">&lt;/&gt;</span>
+        <span>Developer Interview Master</span>
+      </a>
+
+      <!-- Tech Switcher: Java vs Frontend -->
+      <nav class="fe-tech-switcher" aria-label="Practice Technology Switcher">
+        <a class="fe-tech-link" href="practice.html">☕ Java Ground</a>
+        <a class="fe-tech-link active" href="frontend-practice.html">⚛️ Frontend Ground</a>
+      </nav>
+    </div>
+
+    <div class="fe-header-actions">
+      <span id="fe-global-stats-badge" class="fe-sec-badge" style="background: rgba(99, 102, 241, 0.2); color: #818CF8; font-weight: 700;">
+        0 / 180 Solved
+      </span>
+      <button id="fe-btn-export" class="fe-btn-sm" type="button" title="Export all your saved code and progress as a JSON backup">
+        ⬇ Export Solutions
+      </button>
+      <div id="auth-container" class="auth-container" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <!-- Section & Difficulty Filter Bar -->
+  <div class="fe-section-filter-bar">
+    <!-- Section Switcher: All 180 / HTML 60 / CSS 60 / React 60 -->
+    <div class="fe-section-tabs" role="tablist" aria-label="Frontend Technologies">
+      <button class="fe-sec-tab active" data-sec="all" type="button" role="tab" aria-selected="true">
+        <span>All Tracks</span>
+        <span class="fe-sec-badge">180</span>
+      </button>
+      <button class="fe-sec-tab" data-sec="html" type="button" role="tab" aria-selected="false">
+        <span>🌐 HTML</span>
+        <span class="fe-sec-badge">60</span>
+      </button>
+      <button class="fe-sec-tab" data-sec="css" type="button" role="tab" aria-selected="false">
+        <span>🎨 CSS</span>
+        <span class="fe-sec-badge">60</span>
+      </button>
+      <button class="fe-sec-tab" data-sec="react" type="button" role="tab" aria-selected="false">
+        <span>⚛️ React</span>
+        <span class="fe-sec-badge">60</span>
+      </button>
+    </div>
+
+    <!-- Level Filters: All / Junior 20 / Mid 20 / Senior 20 -->
+    <div class="fe-level-filters" role="group" aria-label="Difficulty Filter">
+      <button class="fe-level-btn active" data-level="all" type="button">All Levels</button>
+      <button class="fe-level-btn" data-level="junior" type="button">Junior (20)</button>
+      <button class="fe-level-btn" data-level="mid" type="button">Mid-level (20)</button>
+      <button class="fe-level-btn" data-level="senior" type="button">Senior (20)</button>
+    </div>
+
+    <!-- Search Input -->
+    <div>
+      <input
+        id="fe-search-input"
+        class="fe-search-input"
+        type="search"
+        placeholder="Filter by keyword..."
+        aria-label="Filter practice questions"
+        autocomplete="off"
+      />
+    </div>
+  </div>
+
+  <!-- Horizontal Question Navigator Strip -->
+  <nav id="fe-navigator-strip" class="fe-navigator-strip" aria-label="Questions list"></nav>
+
+  <!-- Main Three-Panel Workspace -->
+  <main class="fe-workspace" id="fe-workspace-root">
+
+    <!-- Panel 1: Problem Description, Requirements & Hints -->
+    <section class="fe-panel-problem" aria-labelledby="fe-problem-title">
+      <div class="fe-meta-row">
+        <span id="fe-level-badge" class="fe-badge-level fe-badge-junior">JUNIOR</span>
+        <span id="fe-section-badge" class="fe-badge-section">HTML</span>
+      </div>
+
+      <h1 id="fe-problem-title" class="fe-problem-title">Loading question...</h1>
+
+      <p id="fe-problem-prompt" class="fe-problem-prompt"></p>
+
+      <div class="fe-requirements-box">
+        <h4>Requirements Checklist</h4>
+        <ul id="fe-requirements-list" class="fe-requirements-list"></ul>
+      </div>
+
+      <details class="fe-hint-accordion">
+        <summary>💡 Need an architectural hint?</summary>
+        <div id="fe-hint-content" class="fe-hint-content"></div>
+      </details>
+    </section>
+
+    <!-- Panel 2: Multi-tab Code Editor -->
+    <section class="fe-panel-editor" aria-label="Code Editor">
+      <div class="fe-editor-header">
+        <div class="fe-editor-tabs" role="tablist" aria-label="Editor Languages">
+          <button class="fe-ed-tab active" data-tab="html" type="button" role="tab">HTML</button>
+          <button class="fe-ed-tab" data-tab="css" type="button" role="tab">CSS</button>
+          <button class="fe-ed-tab" data-tab="js" type="button" role="tab">JavaScript / JSX</button>
+        </div>
+
+        <div class="fe-editor-actions">
+          <button id="fe-btn-reset" class="fe-btn-sm" type="button" title="Reset this question back to starter code">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div class="fe-editor-shell">
+        <textarea
+          id="fe-code-textarea"
+          class="fe-textarea-editor"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          aria-label="Code Editor"
+        ></textarea>
+      </div>
+
+      <div class="fe-editor-footer">
+        <div class="fe-autosave-indicator">
+          <span class="fe-dot" aria-hidden="true"></span>
+          <span id="fe-autosave-label">Saved</span>
+        </div>
+
+        <div class="fe-cta-buttons">
+          <button id="fe-btn-run" class="fe-btn-run" type="button" title="Run code and execute test suite (Ctrl/Cmd + Enter)">
+            <span>▶</span>
+            <span>Run Code</span>
+          </button>
+          <button id="fe-btn-submit" class="fe-btn-submit" type="button" title="Submit solution to cloud database and mark solved">
+            <span>✓</span>
+            <span>Submit Solution</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 3: Live Preview & Automated Tests Console -->
+    <section class="fe-panel-preview" aria-label="Preview and Test Results">
+      <div class="fe-preview-header">
+        <div class="fe-preview-tabs" role="tablist">
+          <button class="fe-prev-tab active" data-tab="preview" type="button" role="tab">Live Preview</button>
+          <button class="fe-prev-tab" data-tab="tests" type="button" role="tab">Automated Tests</button>
+          <button class="fe-prev-tab" data-tab="console" type="button" role="tab">Console</button>
+        </div>
+
+        <!-- Viewport Size Presets -->
+        <div class="fe-preview-viewport-toggle" aria-label="Preview screen size">
+          <button class="fe-view-btn active" data-viewport="desktop" type="button" title="Desktop width (100%)">Desktop</button>
+          <button class="fe-view-btn" data-viewport="tablet" type="button" title="Tablet width (768px)">Tablet</button>
+          <button class="fe-view-btn" data-viewport="mobile" type="button" title="Mobile width (375px)">Mobile</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Sandboxed Live Preview -->
+      <div id="fe-preview-content-area" class="fe-preview-content-area">
+        <iframe
+          id="fe-sandbox-iframe"
+          class="fe-iframe-sandbox"
+          sandbox="allow-scripts allow-modals"
+          title="Sandbox Preview"
+        ></iframe>
+      </div>
+
+      <!-- Tab 2: Automated Tests Results -->
+      <div id="fe-tests-panel" class="fe-tests-panel"></div>
+
+      <!-- Tab 3: Console Logs -->
+      <div id="fe-console-panel" class="fe-console-panel">
+        <div style="color: var(--fe-text-muted);">Console ready. Output from candidate code will appear here.</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Dependencies & Runtime Scripts -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-auth.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="data/frontend/practice-questions.js"></script>
+  <script src="js/frontend-storage.js"></script>
+  <script src="js/frontend-practice.js"></script>
+
+</body>
+</html>
