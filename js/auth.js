@@ -121,13 +121,23 @@
   }
 
   function renderError(mount, message) {
-    mount.innerHTML = `<span class="auth-error" role="alert" style="display: inline-flex; align-items: center; gap: 6px; max-width: 320px; font-size: 11px; line-height: 1.3; padding: 4px 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.15); color: #FCA5A5; border: 1px solid #EF4444;"><span style="flex: 1;">${safeEscapeHTML(message)}</span><button type="button" class="auth-dismiss-btn" style="background: none; border: none; color: #FCA5A5; cursor: pointer; font-size: 14px; padding: 0 4px;" title="Dismiss error and continue in Guest Mode">✕</button></span>`;
-    const dismissBtn = mount.querySelector(".auth-dismiss-btn");
-    if (dismissBtn) {
-      dismissBtn.addEventListener("click", () => {
-        mount.innerHTML = `<div class="google-login-wrap"><span class="fe-sec-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 11px; padding: 4px 8px;">✓ Guest Mode (Saved Locally)</span></div>`;
-      });
+    const isDomainError = String(message).includes("Authorized domains") || String(message).includes("does not authorize");
+    const projectId = (window.DIM_FIREBASE_CONFIG && window.DIM_FIREBASE_CONFIG.projectId) || "killerinterview-fdb51";
+    const consoleUrl = `https://console.firebase.google.com/project/${encodeURIComponent(projectId)}/authentication/settings`;
+
+    if (isDomainError) {
+      mount.innerHTML = `<span class="auth-error" role="alert" style="display: inline-flex; flex-direction: column; gap: 4px; max-width: 340px; font-size: 11px; line-height: 1.35; padding: 6px 10px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.4); text-align: left;"><div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;"><span>${safeEscapeHTML(message)}</span><button type="button" class="auth-dismiss-btn" style="background: none; border: none; color: #FCA5A5; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px;" title="Dismiss error and continue in Guest Mode">✕</button></div><div style="display: flex; align-items: center; gap: 10px; margin-top: 2px;"><a href="${consoleUrl}" target="_blank" rel="noopener noreferrer" style="color: #93C5FD; text-decoration: underline; font-weight: 600;">Open Firebase Console ↗</a><button type="button" class="auth-dismiss-btn-text" style="background: none; border: none; color: #34D399; text-decoration: underline; cursor: pointer; font-size: 11px; padding: 0;">Guest Mode ✓</button></div></span>`;
+    } else {
+      mount.innerHTML = `<span class="auth-error" role="alert" style="display: inline-flex; align-items: center; gap: 6px; max-width: 320px; font-size: 11px; line-height: 1.3; padding: 4px 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.15); color: #FCA5A5; border: 1px solid #EF4444;"><span style="flex: 1;">${safeEscapeHTML(message)}</span><button type="button" class="auth-dismiss-btn" style="background: none; border: none; color: #FCA5A5; cursor: pointer; font-size: 14px; padding: 0 4px;" title="Dismiss error and continue in Guest Mode">✕</button></span>`;
     }
+
+    const setGuest = () => {
+      mount.innerHTML = `<div class="google-login-wrap"><span class="fe-sec-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 11px; padding: 4px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">✓ Guest Mode (Saved Locally)</span></div>`;
+    };
+
+    mount.querySelectorAll(".auth-dismiss-btn, .auth-dismiss-btn-text").forEach((btn) => {
+      btn.addEventListener("click", setGuest);
+    });
   }
 
   function renderFirebaseButton(mount) {

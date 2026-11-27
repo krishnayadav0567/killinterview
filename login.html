@@ -105,7 +105,14 @@
           button.disabled = false;
           button.classList.remove("is-loading");
           button.innerHTML = defaultLabel;
-          setStatus(error.message || "Google sign-in failed. Please try again.", "error");
+          const isDomainErr = error?.code === "auth/unauthorized-domain" || String(error.message).includes("Authorized domains") || String(error.message).includes("does not authorize");
+          if (isDomainErr) {
+            const hostname = window.location.hostname || "killerinterview.netlify.app";
+            status.innerHTML = `Firebase domain not authorized: Add <strong>${hostname}</strong> under <a href="https://console.firebase.google.com/project/killerinterview-fdb51/authentication/settings" target="_blank" rel="noopener noreferrer" style="color: #60A5FA; text-decoration: underline; font-weight: bold;">Firebase Console → Authorized domains ↗</a>, or <a href="index.html" style="color: #34D399; text-decoration: underline; font-weight: bold;">Continue as Guest</a>.`;
+            status.className = "auth-status auth-status-error";
+          } else {
+            setStatus(error.message || "Google sign-in failed. Please try again.", "error");
+          }
         }
       });
 
