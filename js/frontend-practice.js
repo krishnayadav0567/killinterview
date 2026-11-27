@@ -1,6 +1,6 @@
 // Frontend Practice Ground Controller
 // Manages question navigation, multi-tab code editor, in-browser sandbox runner,
-// Babel JSX compilation, automated test assertion execution, and cloud/local submission.
+// draggable panel resizers, collapsible sections, Babel JSX compilation, and automated test execution.
 
 (function () {
   const allQuestions = Array.isArray(window.FRONTEND_PRACTICE_QUESTIONS)
@@ -8,14 +8,15 @@
     : [];
 
   const state = {
-    filteredQuestions: [...allQuestions],
+    filteredQuestions: [],
     currentIndex: 0,
-    activeSection: "all", // "all" | "html" | "css" | "react"
+    activeSection: "html", // Default to HTML track as requested
     activeLevel: "all",   // "all" | "junior" | "mid" | "senior"
     searchQuery: "",
     activeEditorTab: "html", // "html" | "css" | "js"
     activeRightTab: "preview", // "preview" | "tests" | "console"
     currentCode: { html: "", css: "", js: "" },
+    editorFontSize: 13.5,
     testResults: [],
     consoleLogs: [],
     isSubmitting: false,
@@ -31,7 +32,8 @@
     return state.filteredQuestions[state.currentIndex] || allQuestions[0] || null;
   }
 
-  function filterQuestions() {
+  // Filter questions based on active section, level, and search keyword
+  function filterQuestions(preferredIndex = 0) {
     state.filteredQuestions = allQuestions.filter(q => {
       const matchSection = state.activeSection === "all" || q.section === state.activeSection;
       const matchLevel = state.activeLevel === "all" || q.level === state.activeLevel;
@@ -42,7 +44,7 @@
       return matchSection && matchLevel && matchSearch;
     });
 
-    state.currentIndex = 0;
+    state.currentIndex = Math.min(preferredIndex, Math.max(0, state.filteredQuestions.length - 1));
     renderNavigatorStrip();
     loadCurrentQuestion();
     updateStatsBar();
@@ -140,13 +142,16 @@
       js: (savedDraft && savedDraft.js) || q.starterCode.js || ""
     };
 
-    // If it's a React question, default active editor tab to JS/JSX
-    if (q.section === "react") {
-      state.activeEditorTab = "js";
+    // Auto-link question category directly to its matching code editor tab:
+    // HTML question -> HTML tab
+    // CSS question -> CSS tab
+    // React question -> JavaScript/JSX tab
+    if (q.section === "html") {
+      state.activeEditorTab = "html";
     } else if (q.section === "css") {
       state.activeEditorTab = "css";
-    } else {
-      state.activeEditorTab = "html";
+    } else if (q.section === "react") {
+      state.activeEditorTab = "js";
     }
 
     updateEditorTabs();
@@ -159,6 +164,20 @@
     document.querySelectorAll(".fe-ed-tab").forEach(tab => {
       tab.classList.toggle("active", tab.dataset.tab === state.activeEditorTab);
     });
+
+    // Update active file indicators
+    const q = currentQuestion();
+    const isHtmlQ = q && q.section === "html";
+    const isCssQ = q && q.section === "css";
+    const isReactQ = q && q.section === "react";
+
+    const badgeHtml = byId("fe-tab-badge-html");
+    const badgeCss = byId("fe-tab-badge-css");
+    const badgeJs = byId("fe-tab-badge-js");
+
+    if (badgeHtml) badgeHtml.classList.toggle("hidden", !isHtmlQ);
+    if (badgeCss) badgeCss.classList.toggle("hidden", !isCssQ);
+    if (badgeJs) badgeJs.classList.toggle("hidden", !isReactQ);
   }
 
   function updateEditorText() {
@@ -377,7 +396,7 @@
       // 2. Persist submission
       const q = currentQuestion();
       if (q && window.DIMFrontendStorage) {
-        const subReceipt = await window.DIMFrontendStorage.recordSubmission(
+        await window.DIMFrontendStorage.recordSubmission(
           q,
           state.currentCode,
           results,
@@ -470,6 +489,117 @@
     showToast("Reset to starter code.", "info");
   }
 
+  // =========================================================================
+  // Panel Resizing (Draggable Dividers)
+  // =========================================================================
+  function initResizers() {
+    const workspace = byId("fe-workspace-root");
+    const leftResizer = byId("fe-resizer-left");
+    const rightResizer = byId("fe-resizer-right");
+    if (!workspace || !leftResizer || !rightResizer) return;
+
+    function startResize(variable, isLeft) {
+      return function (e) {
+        e.preventDefault();
+        document.body.classList.add("fe-is-resizing");
+
+        const startX = e.clientX;
+        const initialWidth = isLeft
+          ? (byId("fe-panel-problem") ? byId("fe-panel-problem").offsetWidth : 360)
+          : (byId("fe-panel-preview") ? byId("fe-panel-preview").offsetWidth : 440);
+
+        function onPointerMove(moveEvent) {
+          const delta = moveEvent.clientX - startX;
+          const newWidth = isLeft ? initialWidth + delta : initialWidth - delta;
+          const min = isLeft ? 240 : 260;
+          const max = 700;
+          const clamped = Math.max(min, Math.min(max, newWidth));
+          workspace.style.setProperty(variable, `${Math.round(clamped)}px`);
+        }
+
+        function onPointerUp() {
+          document.body.classList.remove("fe-is-resizing");
+          window.removeEventListener("pointermove", onPointerMove);
+          window.removeEventListener("pointerup", onPointerUp);
+        }
+
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp);
+      };
+    }
+
+    leftResizer.addEventListener("pointerdown", startResize("--fe-problem-width", true));
+    rightResizer.addEventListener("pointerdown", startResize("--fe-preview-width", false));
+  }
+
+  // =========================================================================
+  // Collapsible Panels (Left Problem, Right Preview, Fullscreen Editor)
+  // =========================================================================
+  function initCollapsiblePanels() {
+    const workspace = byId("fe-workspace-root");
+    const collapseProblemBtn = byId("fe-collapse-problem-btn");
+    const expandProblemBtn = byId("fe-expand-problem-btn");
+    const collapsePreviewBtn = byId("fe-collapse-preview-btn");
+    const expandPreviewBtn = byId("fe-expand-preview-btn");
+    const fullscreenBtn = byId("fe-fullscreen-btn");
+    const fontIncBtn = byId("fe-font-inc-btn");
+    const fontDecBtn = byId("fe-font-dec-btn");
+    const textarea = byId("fe-code-textarea");
+
+    if (collapseProblemBtn && expandProblemBtn) {
+      collapseProblemBtn.addEventListener("click", () => {
+        workspace.classList.add("fe-problem-collapsed");
+        expandProblemBtn.classList.remove("hidden");
+      });
+      expandProblemBtn.addEventListener("click", () => {
+        workspace.classList.remove("fe-problem-collapsed");
+        expandProblemBtn.classList.add("hidden");
+      });
+    }
+
+    if (collapsePreviewBtn && expandPreviewBtn) {
+      collapsePreviewBtn.addEventListener("click", () => {
+        workspace.classList.add("fe-preview-collapsed");
+        expandPreviewBtn.classList.remove("hidden");
+      });
+      expandPreviewBtn.addEventListener("click", () => {
+        workspace.classList.remove("fe-preview-collapsed");
+        expandPreviewBtn.classList.add("hidden");
+      });
+    }
+
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener("click", () => {
+        const isFull = workspace.classList.contains("fe-problem-collapsed") && workspace.classList.contains("fe-preview-collapsed");
+        if (isFull) {
+          workspace.classList.remove("fe-problem-collapsed", "fe-preview-collapsed");
+          if (expandProblemBtn) expandProblemBtn.classList.add("hidden");
+          if (expandPreviewBtn) expandPreviewBtn.classList.add("hidden");
+          fullscreenBtn.textContent = "⛶";
+        } else {
+          workspace.classList.add("fe-problem-collapsed", "fe-preview-collapsed");
+          if (expandProblemBtn) expandProblemBtn.classList.remove("hidden");
+          if (expandPreviewBtn) expandPreviewBtn.classList.remove("hidden");
+          fullscreenBtn.textContent = "❐";
+        }
+      });
+    }
+
+    if (fontIncBtn && textarea) {
+      fontIncBtn.addEventListener("click", () => {
+        state.editorFontSize = Math.min(22, state.editorFontSize + 1.5);
+        textarea.style.fontSize = `${state.editorFontSize}px`;
+      });
+    }
+
+    if (fontDecBtn && textarea) {
+      fontDecBtn.addEventListener("click", () => {
+        state.editorFontSize = Math.max(11, state.editorFontSize - 1.5);
+        textarea.style.fontSize = `${state.editorFontSize}px`;
+      });
+    }
+  }
+
   function escapeHTML(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -480,13 +610,23 @@
   }
 
   function setupEventListeners() {
-    // Section tabs (All, HTML, CSS, React)
+    // Section tabs (HTML 60, CSS 60, React 60, All 180)
     document.querySelectorAll(".fe-sec-tab").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".fe-sec-tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".fe-sec-tab").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
         btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
         state.activeSection = btn.dataset.sec;
-        filterQuestions();
+
+        // Automatically switch code editor tab to match section
+        if (state.activeSection === "html") state.activeEditorTab = "html";
+        else if (state.activeSection === "css") state.activeEditorTab = "css";
+        else if (state.activeSection === "react") state.activeEditorTab = "js";
+
+        filterQuestions(0);
       });
     });
 
@@ -496,7 +636,7 @@
         document.querySelectorAll(".fe-level-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         state.activeLevel = btn.dataset.level;
-        filterQuestions();
+        filterQuestions(0);
       });
     });
 
@@ -505,7 +645,7 @@
     if (searchInp) {
       searchInp.addEventListener("input", (e) => {
         state.searchQuery = e.target.value;
-        filterQuestions();
+        filterQuestions(0);
       });
     }
 
@@ -592,12 +732,16 @@
         }
       });
     }
+
+    // Initialize resizers & collapsible panels
+    initResizers();
+    initCollapsiblePanels();
   }
 
   // Initialize on DOM ready
   document.addEventListener("DOMContentLoaded", () => {
     setupEventListeners();
-    filterQuestions();
+    filterQuestions(0);
   });
 
   window.DIMFrontendPractice = {

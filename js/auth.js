@@ -108,8 +108,26 @@
     mount.innerHTML = `<div class="google-login-wrap"><a class="button button-secondary auth-setup-link" href="login.html" title="Open the Google sign-in page">Sign in with Google <span aria-hidden="true">→</span></a></div>`;
   }
 
+  function safeEscapeHTML(value) {
+    if (window.DIM && typeof window.DIM.escapeHTML === "function") {
+      return window.DIM.escapeHTML(value);
+    }
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
   function renderError(mount, message) {
-    mount.innerHTML = `<span class="auth-error" role="alert">${window.DIM.escapeHTML(message)}</span>`;
+    mount.innerHTML = `<span class="auth-error" role="alert" style="display: inline-flex; align-items: center; gap: 6px; max-width: 320px; font-size: 11px; line-height: 1.3; padding: 4px 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.15); color: #FCA5A5; border: 1px solid #EF4444;"><span style="flex: 1;">${safeEscapeHTML(message)}</span><button type="button" class="auth-dismiss-btn" style="background: none; border: none; color: #FCA5A5; cursor: pointer; font-size: 14px; padding: 0 4px;" title="Dismiss error and continue in Guest Mode">✕</button></span>`;
+    const dismissBtn = mount.querySelector(".auth-dismiss-btn");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        mount.innerHTML = `<div class="google-login-wrap"><span class="fe-sec-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-size: 11px; padding: 4px 8px;">✓ Guest Mode (Saved Locally)</span></div>`;
+      });
+    }
   }
 
   function renderFirebaseButton(mount) {

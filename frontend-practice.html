@@ -24,7 +24,7 @@
       <!-- Tech Switcher: Java vs Frontend -->
       <nav class="fe-tech-switcher" aria-label="Practice Technology Switcher">
         <a class="fe-tech-link" href="practice.html">☕ Java Ground</a>
-        <a class="fe-tech-link active" href="frontend-practice.html">⚛️ Frontend Ground</a>
+        <a class="fe-tech-link active" href="frontend-practice.html">⚛️ Frontend Ground (180 Qs)</a>
       </nav>
     </div>
 
@@ -41,23 +41,23 @@
 
   <!-- Section & Difficulty Filter Bar -->
   <div class="fe-section-filter-bar">
-    <!-- Section Switcher: All 180 / HTML 60 / CSS 60 / React 60 -->
+    <!-- Track Switcher: HTML 60 | CSS 60 | React 60 | All 180 -->
     <div class="fe-section-tabs" role="tablist" aria-label="Frontend Technologies">
-      <button class="fe-sec-tab active" data-sec="all" type="button" role="tab" aria-selected="true">
-        <span>All Tracks</span>
-        <span class="fe-sec-badge">180</span>
-      </button>
-      <button class="fe-sec-tab" data-sec="html" type="button" role="tab" aria-selected="false">
+      <button class="fe-sec-tab active" data-sec="html" type="button" role="tab" aria-selected="true" title="60 HTML Interview Questions (20 Jr, 20 Mid, 20 Sr)">
         <span>🌐 HTML</span>
         <span class="fe-sec-badge">60</span>
       </button>
-      <button class="fe-sec-tab" data-sec="css" type="button" role="tab" aria-selected="false">
+      <button class="fe-sec-tab" data-sec="css" type="button" role="tab" aria-selected="false" title="60 CSS Interview Questions (20 Jr, 20 Mid, 20 Sr)">
         <span>🎨 CSS</span>
         <span class="fe-sec-badge">60</span>
       </button>
-      <button class="fe-sec-tab" data-sec="react" type="button" role="tab" aria-selected="false">
+      <button class="fe-sec-tab" data-sec="react" type="button" role="tab" aria-selected="false" title="60 React Interview Questions (20 Jr, 20 Mid, 20 Sr)">
         <span>⚛️ React</span>
         <span class="fe-sec-badge">60</span>
+      </button>
+      <button class="fe-sec-tab" data-sec="all" type="button" role="tab" aria-selected="false" title="All 180 Questions">
+        <span>All Tracks</span>
+        <span class="fe-sec-badge">180</span>
       </button>
     </div>
 
@@ -85,14 +85,19 @@
   <!-- Horizontal Question Navigator Strip -->
   <nav id="fe-navigator-strip" class="fe-navigator-strip" aria-label="Questions list"></nav>
 
-  <!-- Main Three-Panel Workspace -->
+  <!-- Main Three-Panel Workspace with Draggable Dividers & Collapsible Panels -->
   <main class="fe-workspace" id="fe-workspace-root">
 
     <!-- Panel 1: Problem Description, Requirements & Hints -->
-    <section class="fe-panel-problem" aria-labelledby="fe-problem-title">
-      <div class="fe-meta-row">
-        <span id="fe-level-badge" class="fe-badge-level fe-badge-junior">JUNIOR</span>
-        <span id="fe-section-badge" class="fe-badge-section">HTML</span>
+    <section class="fe-panel-problem" id="fe-panel-problem" aria-labelledby="fe-problem-title">
+      <div class="fe-panel-top-tools">
+        <div class="fe-meta-row">
+          <span id="fe-level-badge" class="fe-badge-level fe-badge-junior">JUNIOR</span>
+          <span id="fe-section-badge" class="fe-badge-section">HTML</span>
+        </div>
+        <button id="fe-collapse-problem-btn" class="fe-panel-tool-btn" type="button" title="Collapse Problem Panel">
+          ◂ Hide
+        </button>
       </div>
 
       <h1 id="fe-problem-title" class="fe-problem-title">Loading question...</h1>
@@ -110,18 +115,61 @@
       </details>
     </section>
 
+    <!-- Left Resizer Handle (Draggable Divider) -->
+    <div
+      id="fe-resizer-left"
+      class="fe-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      tabindex="0"
+      title="Drag left/right to resize Problem and Code Editor"
+      aria-label="Resize Problem panel"
+    ></div>
+
     <!-- Panel 2: Multi-tab Code Editor -->
-    <section class="fe-panel-editor" aria-label="Code Editor">
+    <section class="fe-panel-editor" id="fe-panel-editor" aria-label="Code Editor">
       <div class="fe-editor-header">
-        <div class="fe-editor-tabs" role="tablist" aria-label="Editor Languages">
-          <button class="fe-ed-tab active" data-tab="html" type="button" role="tab">HTML</button>
-          <button class="fe-ed-tab" data-tab="css" type="button" role="tab">CSS</button>
-          <button class="fe-ed-tab" data-tab="js" type="button" role="tab">JavaScript / JSX</button>
+        <div class="fe-editor-left-group">
+          <!-- Button shown when problem panel is collapsed -->
+          <button id="fe-expand-problem-btn" class="fe-panel-tool-btn fe-restore-btn hidden" type="button" title="Show Problem panel">
+            ▸ Problem
+          </button>
+
+          <!-- Editor Language Tabs: HTML, CSS, JavaScript/JSX -->
+          <div class="fe-editor-tabs" role="tablist" aria-label="Editor Languages">
+            <button class="fe-ed-tab active" data-tab="html" type="button" role="tab">
+              <span>HTML</span>
+              <span id="fe-tab-badge-html" class="fe-tab-indicator hidden">•</span>
+            </button>
+            <button class="fe-ed-tab" data-tab="css" type="button" role="tab">
+              <span>CSS</span>
+              <span id="fe-tab-badge-css" class="fe-tab-indicator hidden">•</span>
+            </button>
+            <button class="fe-ed-tab" data-tab="js" type="button" role="tab">
+              <span>JavaScript / JSX</span>
+              <span id="fe-tab-badge-js" class="fe-tab-indicator hidden">•</span>
+            </button>
+          </div>
         </div>
 
         <div class="fe-editor-actions">
+          <!-- Font Size Adjusters -->
+          <button id="fe-font-dec-btn" class="fe-btn-sm" type="button" title="Decrease code font size">A−</button>
+          <button id="fe-font-inc-btn" class="fe-btn-sm" type="button" title="Increase code font size">A+</button>
+
+          <!-- Reset Code -->
           <button id="fe-btn-reset" class="fe-btn-sm" type="button" title="Reset this question back to starter code">
             Reset
+          </button>
+
+          <!-- Fullscreen Toggle -->
+          <button id="fe-fullscreen-btn" class="fe-btn-sm" type="button" title="Maximize Editor / Fullscreen">
+            ⛶
+          </button>
+
+          <!-- Button shown when preview panel is collapsed -->
+          <button id="fe-expand-preview-btn" class="fe-panel-tool-btn fe-restore-btn hidden" type="button" title="Show Preview panel">
+            Preview ◂
           </button>
         </div>
       </div>
@@ -157,8 +205,19 @@
       </div>
     </section>
 
+    <!-- Right Resizer Handle (Draggable Divider) -->
+    <div
+      id="fe-resizer-right"
+      class="fe-resizer"
+      role="separator"
+      aria-orientation="vertical"
+      tabindex="0"
+      title="Drag left/right to resize Code Editor and Preview"
+      aria-label="Resize Preview panel"
+    ></div>
+
     <!-- Panel 3: Live Preview & Automated Tests Console -->
-    <section class="fe-panel-preview" aria-label="Preview and Test Results">
+    <section class="fe-panel-preview" id="fe-panel-preview" aria-label="Preview and Test Results">
       <div class="fe-preview-header">
         <div class="fe-preview-tabs" role="tablist">
           <button class="fe-prev-tab active" data-tab="preview" type="button" role="tab">Live Preview</button>
@@ -166,11 +225,14 @@
           <button class="fe-prev-tab" data-tab="console" type="button" role="tab">Console</button>
         </div>
 
-        <!-- Viewport Size Presets -->
+        <!-- Viewport Size Presets & Collapse Button -->
         <div class="fe-preview-viewport-toggle" aria-label="Preview screen size">
           <button class="fe-view-btn active" data-viewport="desktop" type="button" title="Desktop width (100%)">Desktop</button>
           <button class="fe-view-btn" data-viewport="tablet" type="button" title="Tablet width (768px)">Tablet</button>
           <button class="fe-view-btn" data-viewport="mobile" type="button" title="Mobile width (375px)">Mobile</button>
+          <button id="fe-collapse-preview-btn" class="fe-panel-tool-btn" type="button" title="Collapse Preview Panel" style="margin-left: 6px;">
+            Hide ▸
+          </button>
         </div>
       </div>
 
@@ -196,8 +258,10 @@
   </main>
 
   <!-- Dependencies & Runtime Scripts -->
+  <script src="js/app.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/firebase-auth.js"></script>
+  <script src="js/auth-config.js"></script>
   <script src="js/auth.js"></script>
   <script src="data/frontend/practice-questions.js"></script>
   <script src="js/frontend-storage.js"></script>

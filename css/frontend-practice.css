@@ -264,37 +264,137 @@ body.frontend-practice-page {
   color: var(--fe-warning);
 }
 
-/* Three-Panel Main Workspace */
+/* =========================================================================
+   Three-Panel Resizable & Collapsible Workspace
+   ========================================================================= */
 .fe-workspace {
+  --fe-problem-width: 360px;
+  --fe-preview-width: 440px;
   display: grid;
-  grid-template-columns: 360px 1fr 1fr;
+  grid-template-columns: minmax(260px, var(--fe-problem-width)) 8px minmax(320px, 1fr) 8px minmax(280px, var(--fe-preview-width));
+  align-items: stretch;
   flex: 1;
   min-height: calc(100vh - 165px);
   background: #0B0F19;
+  position: relative;
 }
 
-@media (max-width: 1200px) {
-  .fe-workspace {
-    grid-template-columns: 320px 1fr;
-    grid-template-rows: auto auto;
-  }
+/* Collapsed States */
+.fe-workspace.fe-problem-collapsed {
+  grid-template-columns: 0px 0px minmax(320px, 1fr) 8px minmax(280px, var(--fe-preview-width));
 }
 
-@media (max-width: 768px) {
-  .fe-workspace {
-    grid-template-columns: 1fr;
-  }
+.fe-workspace.fe-problem-collapsed #fe-panel-problem,
+.fe-workspace.fe-problem-collapsed #fe-resizer-left {
+  display: none !important;
+}
+
+.fe-workspace.fe-preview-collapsed {
+  grid-template-columns: minmax(260px, var(--fe-problem-width)) 8px minmax(320px, 1fr) 0px 0px;
+}
+
+.fe-workspace.fe-preview-collapsed #fe-panel-preview,
+.fe-workspace.fe-preview-collapsed #fe-resizer-right {
+  display: none !important;
+}
+
+.fe-workspace.fe-problem-collapsed.fe-preview-collapsed {
+  grid-template-columns: 0px 0px 1fr 0px 0px;
+}
+
+/* Resizer Divider Handles */
+.fe-resizer {
+  position: relative;
+  z-index: 10;
+  width: 8px;
+  background: #1E293B;
+  border-left: 1px solid var(--fe-border);
+  border-right: 1px solid var(--fe-border);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.fe-resizer::after {
+  content: "⋮";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: #64748B;
+  font-size: 15px;
+  font-weight: 800;
+  transform: translate(-50%, -50%);
+}
+
+.fe-resizer:hover,
+.fe-resizer:focus-visible,
+body.fe-is-resizing .fe-resizer {
+  background: var(--fe-primary);
+  border-color: #818CF8;
+}
+
+.fe-resizer:hover::after,
+body.fe-is-resizing .fe-resizer::after {
+  color: #ffffff;
+}
+
+body.fe-is-resizing {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.fe-is-resizing iframe {
+  pointer-events: none !important;
+}
+
+/* Panel Tool Buttons */
+.fe-panel-tool-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--fe-border);
+  color: var(--fe-text-muted);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.fe-panel-tool-btn:hover {
+  background: var(--fe-surface-light);
+  color: var(--fe-text);
+  border-color: #64748B;
+}
+
+.fe-restore-btn {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: var(--fe-primary);
+  color: #A5B4FC;
+}
+
+.fe-restore-btn:hover {
+  background: var(--fe-primary);
+  color: #ffffff;
+}
+
+.fe-panel-top-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
 }
 
 /* Panel 1: Problem Description */
 .fe-panel-problem {
   background: #111827;
-  border-right: 1px solid var(--fe-border);
   padding: 24px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
 }
 
 .fe-meta-row {
@@ -406,10 +506,10 @@ body.frontend-practice-page {
 /* Panel 2: Code Editor */
 .fe-panel-editor {
   background: #0F172A;
-  border-right: 1px solid var(--fe-border);
   display: flex;
   flex-direction: column;
   min-height: 400px;
+  min-width: 0;
 }
 
 .fe-editor-header {
@@ -419,6 +519,14 @@ body.frontend-practice-page {
   background: #1E293B;
   border-bottom: 1px solid var(--fe-border);
   padding: 6px 14px;
+  gap: 10px;
+}
+
+.fe-editor-left-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .fe-editor-tabs {
@@ -435,6 +543,10 @@ body.frontend-practice-page {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
 }
 
 .fe-ed-tab:hover {
@@ -444,12 +556,18 @@ body.frontend-practice-page {
 .fe-ed-tab.active {
   background: #0F172A;
   color: var(--fe-primary);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.fe-tab-indicator {
+  color: var(--fe-primary);
+  font-size: 14px;
 }
 
 .fe-editor-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .fe-btn-sm {
@@ -489,6 +607,7 @@ body.frontend-practice-page {
   padding: 16px;
   resize: none;
   tab-size: 2;
+  transition: font-size 0.15s ease;
 }
 
 .fe-editor-footer {
@@ -564,6 +683,7 @@ body.frontend-practice-page {
   display: flex;
   flex-direction: column;
   min-height: 400px;
+  min-width: 0;
 }
 
 .fe-preview-header {
@@ -602,6 +722,7 @@ body.frontend-practice-page {
 
 .fe-preview-viewport-toggle {
   display: flex;
+  align-items: center;
   gap: 4px;
 }
 
@@ -761,4 +882,8 @@ body.frontend-practice-page {
 @keyframes feSlideUp {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
+}
+
+.hidden {
+  display: none !important;
 }
