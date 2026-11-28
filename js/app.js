@@ -89,7 +89,7 @@
   async function registerServiceWorker() {
     if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
       try {
-        const registration = await navigator.serviceWorker.register("./sw.js?v=27");
+        const registration = await navigator.serviceWorker.register("./sw.js?v=28");
         await registration.update();
         let refreshing = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {

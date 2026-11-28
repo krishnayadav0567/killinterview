@@ -1,5 +1,5 @@
 (function () {
-  window.JAVA_TOPIC_THEORY = {
+  window.JAVA_TOPIC_THEORY = Object.assign(window.JAVA_TOPIC_THEORY || {}, {
     "java-fundamentals": {
       introduction: "Java is a statically typed, class-based programming language designed around portability, object-oriented design, safety, and a managed runtime. A strong interview explanation connects the language syntax to the JVM execution model, the object model, memory behavior, and the contracts used by the standard library.",
       sections: [
@@ -278,5 +278,5 @@
         "A complete concurrent design includes cancellation, interruption, overload, failure, timeout, and shutdown behavior."
       ]
     }
-  };
+  });
 })();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "developer-interview-master-v27";
+const CACHE_NAME = "developer-interview-master-v28";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -57,6 +57,12 @@ const APP_SHELL = [
   "./data/java/multithreading/quiz-output.js",
   "./data/java/multithreading/quiz-what.js",
   "./data/java/multithreading/quiz-why.js",
+  "./data/java/oop-advanced.js",
+  "./data/java/strings-immutability.js",
+  "./data/java/exceptions-collections.js",
+  "./data/java/hashmap-concurrency.js",
+  "./data/java/functional-streams.js",
+  "./data/java/jvm-system.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
