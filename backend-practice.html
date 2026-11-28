@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0F19" />
+  <meta name="description" content="Practice 180 Backend & Database Interview Challenges in Node.js, SQL, and MongoDB with interactive query execution and automated test suites." />
+  <title>Backend & Database Practice Ground | Developer Interview Master</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/backend-practice.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+</head>
+<body class="backend-practice-page" data-page="backend-practice">
+
+  <!-- Top Global Navigation Bar -->
+  <header class="be-top-bar">
+    <div class="be-brand-group">
+      <a href="index.html" aria-label="Developer Interview Master Home">
+        <span class="brand-mark">&lt;/&gt;</span>
+        <span>Developer Interview Master</span>
+      </a>
+
+      <!-- Tech Ground Switcher -->
+      <nav class="be-tech-switcher" aria-label="Practice Technology Switcher">
+        <a class="be-tech-link" href="practice.html">☕ Java Ground</a>
+        <a class="be-tech-link" href="frontend-practice.html">⚛️ Frontend Ground (180 Qs)</a>
+        <a class="be-tech-link active" href="backend-practice.html">🚀 Backend & DB Ground (180 Qs)</a>
+      </nav>
+    </div>
+
+    <div class="be-header-actions">
+      <span id="be-global-stats-badge" class="be-sec-badge">
+        0 / 180 Solved (0%)
+      </span>
+      <button id="be-btn-export" class="be-btn-sm" type="button" title="Export all solutions as a JSON backup">
+        ⬇ Export Solutions
+      </button>
+      <div id="auth-container" class="auth-container" aria-live="polite"></div>
+    </div>
+  </header>
+
+  <!-- Section & Difficulty Filter Bar -->
+  <div class="be-section-filter-bar">
+    <!-- Track Switcher: Node.js 60 | SQL 60 | MongoDB 60 | All 180 -->
+    <div class="be-section-tabs" role="tablist" aria-label="Backend Technologies">
+      <button class="be-sec-tab active" data-sec="node" type="button" role="tab" aria-selected="true" title="60 Node.js Interview Challenges">
+        <span>🟢 Node.js</span>
+        <span class="be-sec-badge">60</span>
+      </button>
+      <button class="be-sec-tab" data-sec="sql" type="button" role="tab" aria-selected="false" title="60 SQL Query & Optimization Challenges">
+        <span>🔵 SQL</span>
+        <span class="be-sec-badge">60</span>
+      </button>
+      <button class="be-sec-tab" data-sec="mongodb" type="button" role="tab" aria-selected="false" title="60 MongoDB Document & Aggregation Challenges">
+        <span>🍃 MongoDB</span>
+        <span class="be-sec-badge">60</span>
+      </button>
+      <button class="be-sec-tab" data-sec="all" type="button" role="tab" aria-selected="false" title="All 180 Challenges">
+        <span>All Tracks</span>
+        <span class="be-sec-badge">180</span>
+      </button>
+    </div>
+
+    <!-- Level Filters: All / Junior 20 / Mid 20 / Senior 20 -->
+    <div class="be-level-filters" role="group" aria-label="Difficulty Filter">
+      <button class="be-level-btn active" data-level="all" type="button">All Levels</button>
+      <button class="be-level-btn" data-level="junior" type="button">Junior (20)</button>
+      <button class="be-level-btn" data-level="mid" type="button">Mid-level (20)</button>
+      <button class="be-level-btn" data-level="senior" type="button">Senior (20)</button>
+    </div>
+
+    <!-- Search Input -->
+    <div>
+      <input
+        id="be-search-input"
+        class="be-search-input"
+        type="search"
+        placeholder="Filter by keyword..."
+        aria-label="Filter practice questions"
+        autocomplete="off"
+      />
+    </div>
+  </div>
+
+  <!-- Horizontal Question Navigator Strip -->
+  <nav id="be-navigator-strip" class="be-navigator-strip" aria-label="Questions list"></nav>
+
+  <!-- Main Three-Panel Workspace -->
+  <main class="be-workspace" id="be-workspace-root">
+
+    <!-- Panel 1: Problem Description, Requirements & Hints -->
+    <section class="be-panel be-panel-problem" id="be-panel-problem" aria-labelledby="be-problem-title">
+      <div class="be-meta-row">
+        <span id="be-level-badge" class="be-badge-level be-badge-junior">JUNIOR</span>
+        <span id="be-section-badge" class="be-badge-section">Node.js</span>
+      </div>
+
+      <h1 id="be-problem-title" class="be-problem-title">Loading question...</h1>
+
+      <p id="be-problem-prompt" class="be-problem-prompt"></p>
+
+      <div class="be-requirements-box">
+        <h4>Requirements Checklist</h4>
+        <ul id="be-requirements-list" class="be-requirements-list"></ul>
+      </div>
+
+      <details class="be-hint-accordion">
+        <summary>💡 Need an architectural hint?</summary>
+        <div id="be-hint-content" class="be-hint-content"></div>
+      </details>
+    </section>
+
+    <!-- Resizer Divider -->
+    <div class="be-resizer" role="separator" aria-orientation="vertical"></div>
+
+    <!-- Panel 2: Code & Query Editor -->
+    <section class="be-panel be-panel-editor" id="be-panel-editor" aria-label="Code and Query Editor">
+      <div class="be-editor-header">
+        <div class="be-editor-tabs">
+          <button class="be-tab-btn active" type="button">Workspace</button>
+        </div>
+        <div class="be-editor-actions">
+          <button id="be-btn-reset" class="be-action-btn be-btn-reset" type="button" title="Reset code to original template">
+            ↺ Reset
+          </button>
+          <button id="be-btn-run" class="be-action-btn be-btn-run" type="button" title="Run code or query and inspect output">
+            ▶ Run
+          </button>
+          <button id="be-btn-submit" class="be-action-btn be-btn-submit" type="button" title="Submit solution to verify automated tests">
+            ✓ Submit
+          </button>
+        </div>
+      </div>
+
+      <div class="be-editor-container">
+        <textarea
+          id="be-code-editor"
+          class="be-code-textarea"
+          spellcheck="false"
+          placeholder="Write your code or query here..."
+        ></textarea>
+      </div>
+    </section>
+
+    <!-- Resizer Divider -->
+    <div class="be-resizer" role="separator" aria-orientation="vertical"></div>
+
+    <!-- Panel 3: Live Output, Data Tables & Automated Tests -->
+    <section class="be-panel be-panel-preview" id="be-panel-preview" aria-label="Results and Test Suite">
+      <div class="be-prev-header">
+        <div class="be-prev-tabs">
+          <button class="be-prev-tab active" data-tab="results" type="button">Results</button>
+          <button class="be-prev-tab" data-tab="tests" type="button">Automated Tests</button>
+          <button class="be-prev-tab" data-tab="console" type="button">Console Logs</button>
+        </div>
+      </div>
+
+      <div class="be-prev-body" id="be-prev-body">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <script src="data/backend/practice-questions.js"></script>
+  <script src="js/backend-storage.js"></script>
+  <script src="js/backend-practice.js"></script>
+</body>
+</html>

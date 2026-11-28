@@ -1,6 +1,19 @@
 (function () {
-  const topics = () => window.JAVA_TOPICS || [];
-  const learningQuestions = () => window.JAVA_LEARNING_QUESTIONS || [];
+  const allTopics = () => [
+    ...(window.JAVA_TOPICS || []),
+    ...(window.NODE_TOPICS || []),
+    ...(window.SQL_TOPICS || []),
+    ...(window.MONGO_TOPICS || [])
+  ];
+  const allLearningQuestions = () => [
+    ...(window.JAVA_LEARNING_QUESTIONS || []),
+    ...(window.NODE_LEARNING_QUESTIONS || []),
+    ...(window.SQL_LEARNING_QUESTIONS || []),
+    ...(window.MONGO_LEARNING_QUESTIONS || [])
+  ];
+
+  const topics = () => allTopics();
+  const learningQuestions = () => allLearningQuestions();
 
   function escapeHTML(value) {
     return String(value ?? "")
@@ -16,19 +29,27 @@
   }
 
   function getTopic(topicId) {
-    return topics().find((topic) => topic.id === topicId) || null;
+    return allTopics().find((topic) => topic.id === topicId) || null;
   }
 
   function getTopicQuestions(topicId) {
-    return learningQuestions().filter((question) => question.topicId === topicId);
+    return allLearningQuestions().filter((question) => question.topicId === topicId);
   }
 
   function getTopicUrl(topicId) {
-    return `topic.html?topic=${encodeURIComponent(topicId)}`;
+    let track = "";
+    if (topicId.startsWith("node-")) track = "&track=nodejs";
+    else if (topicId.startsWith("sql-")) track = "&track=sql";
+    else if (topicId.startsWith("mongo-")) track = "&track=mongodb";
+    return `topic.html?topic=${encodeURIComponent(topicId)}${track}`;
   }
 
   function getQuizUrl(topicId) {
-    return `quiz.html?topic=${encodeURIComponent(topicId)}`;
+    let track = "";
+    if (topicId.startsWith("node-")) track = "&track=nodejs";
+    else if (topicId.startsWith("sql-")) track = "&track=sql";
+    else if (topicId.startsWith("mongo-")) track = "&track=mongodb";
+    return `quiz.html?topic=${encodeURIComponent(topicId)}${track}`;
   }
 
   function getTopicStatus(topicId) {
@@ -182,9 +203,9 @@
       { name: "React.js", description: "Components, hooks, rendering, and state management.", icon: "⚛", active: true, href: "frontend-practice.html?track=react", topicCount: 3, questionCount: 60, buttonText: "Practice React (60 Qs)" },
       { name: "JavaScript", description: "Language fundamentals, async behavior, and browser execution.", icon: "JS", active: true, href: "frontend-practice.html?track=react", topicCount: 3, questionCount: 60, buttonText: "Practice JS & React" },
       { name: "Spring Boot", description: "Dependency injection, web APIs, data access, and production patterns.", icon: "SB" },
-      { name: "Node.js", description: "Event-driven servers, streams, and backend JavaScript.", icon: "N" },
-      { name: "SQL", description: "Queries, data modeling, joins, and transaction thinking.", icon: "DB" },
-      { name: "MongoDB", description: "Document modeling, indexes, and practical NoSQL trade-offs.", icon: "M" },
+      { name: "Node.js", description: "Event-driven servers, streams, and backend JavaScript.", icon: "N", active: true, href: "backend-practice.html?track=node", topicCount: 8, questionCount: 60, buttonText: "Practice Node.js (60 Qs)" },
+      { name: "SQL", description: "Queries, data modeling, joins, and transaction thinking.", icon: "DB", active: true, href: "backend-practice.html?track=sql", topicCount: 8, questionCount: 60, buttonText: "Practice SQL (60 Qs)" },
+      { name: "MongoDB", description: "Document modeling, indexes, and practical NoSQL trade-offs.", icon: "M", active: true, href: "backend-practice.html?track=mongodb", topicCount: 8, questionCount: 60, buttonText: "Practice MongoDB (60 Qs)" },
       { name: "Data Structures & Algorithms", description: "Problem-solving patterns for coding rounds and system thinking.", icon: "DS" }
     ];
     grid.innerHTML = technologyCards.map((card) => {
@@ -193,7 +214,9 @@
       const questionCount = available ? (card.questionCount || learningQuestions().length + (window.JAVA_QUIZ_QUESTIONS || []).length) : 0;
       const completionText = card.href && card.href.includes("frontend")
         ? (window.DIMFrontendStorage ? `${window.DIMFrontendStorage.getStats().percentage}%` : "0%")
-        : (available ? "0%" : "—");
+        : (card.href && card.href.includes("backend")
+          ? (window.DIMBackendStorage ? `${window.DIMBackendStorage.getStats().percentage}%` : "0%")
+          : (available ? "0%" : "—"));
       return `<article class="technology-card ${available ? "technology-card-active" : "technology-card-disabled"}">
         <div class="technology-card-top"><span class="technology-icon">${escapeHTML(card.icon)}</span>${available ? "<span class=\"card-status card-status-ready\">Available now</span>" : "<span class=\"card-status\">Coming soon</span>"}</div>
         <h3>${escapeHTML(card.name)}</h3><p>${escapeHTML(card.description)}</p>

@@ -1,12 +1,37 @@
 (function () {
-  function parseQuery() {
+  function getTrack() {
     const params = new URLSearchParams(window.location.search);
-    return { topic: params.get("topic"), search: params.get("search"), filter: params.get("filter") || "all" };
+    const track = params.get("track");
+    if (!track) return "java";
+    const lower = track.toLowerCase();
+    if (lower.startsWith("node")) return "nodejs";
+    if (lower.startsWith("sql")) return "sql";
+    if (lower.startsWith("mongo")) return "mongodb";
+    return "java";
   }
 
-  function topicMatchFilter(topic, filter) {
+  function getTrackTopics(track) {
+    if (track === "nodejs") return window.NODE_TOPICS || [];
+    if (track === "sql") return window.SQL_TOPICS || [];
+    if (track === "mongodb") return window.MONGO_TOPICS || [];
+    return window.JAVA_TOPICS || [];
+  }
+
+  function getTrackQuestions(track) {
+    if (track === "nodejs") return window.NODE_LEARNING_QUESTIONS || [];
+    if (track === "sql") return window.SQL_LEARNING_QUESTIONS || [];
+    if (track === "mongodb") return window.MONGO_LEARNING_QUESTIONS || [];
+    return window.JAVA_LEARNING_QUESTIONS || [];
+  }
+
+  function parseQuery() {
+    const params = new URLSearchParams(window.location.search);
+    return { topic: params.get("topic"), search: params.get("search"), filter: params.get("filter") || "all", track: getTrack() };
+  }
+
+  function topicMatchFilter(topic, filter, trackQuestions) {
     if (!window.DIMStorage) return true;
-    const questions = window.DIM ? window.DIM.getTopicQuestions(topic.id) : [];
+    const questions = window.DIM ? window.DIM.getTopicQuestions(topic.id) : (trackQuestions || []).filter(q => q.topicId === topic.id);
     const stats = window.DIMStorage.getTopicStats(topic.id, questions);
     if (filter === "not-started") return !stats.started;
     if (filter === "in-progress") return stats.started && !stats.completed;
@@ -17,9 +42,13 @@
   function renderTopics(filter) {
     const container = document.getElementById("topics-grid");
     const summary = document.getElementById("topics-summary");
-    if (!container || !window.JAVA_TOPICS) return;
-    const topics = window.JAVA_TOPICS.slice().sort((a, b) => a.order - b.order).filter((topic) => topicMatchFilter(topic, filter));
-    const totalLearned = window.DIMStorage ? topics.reduce((sum, t) => sum + window.DIMStorage.getTopicStats(t.id, window.JAVA_LEARNING_QUESTIONS || []).learned, 0) : 0;
+    const track = getTrack();
+    const trackTopics = getTrackTopics(track);
+    const trackQuestions = getTrackQuestions(track);
+
+    if (!container || !trackTopics.length) return;
+    const topics = trackTopics.slice().sort((a, b) => a.order - b.order).filter((topic) => topicMatchFilter(topic, filter, trackQuestions));
+    const totalLearned = window.DIMStorage ? topics.reduce((sum, t) => sum + window.DIMStorage.getTopicStats(t.id, trackQuestions).learned, 0) : 0;
     container.innerHTML = topics.map((topic) => {
       const status = window.DIM ? window.DIM.getTopicStatus(topic.id) : { label: "Coming soon", className: "status-coming-soon" };
       const canOpen = topic.contentAvailable && window.DIM;
@@ -45,7 +74,32 @@
   function escapeHTML(value) { return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function escapeAttr(value) { return String(value ?? "").replace(/"/g, "&quot;"); }
 
+  function updateHeroForTrack(track) {
+    const titles = {
+      java: { title: "Java interview topics", subtitle: "Move from fundamentals to JVM internals with a structured path designed for real interview conversations.", badge: "☕ Java", count: "38 topic roadmap" },
+      nodejs: { title: "Node.js interview topics", subtitle: "Master the event loop, streams, buffers, clustering, and backend JavaScript architecture.", badge: "🟢 Node.js", count: "8 topic roadmap" },
+      sql: { title: "SQL interview topics", subtitle: "Master relational modeling, complex joins, CTEs, window functions, and query optimization.", badge: "🔵 SQL", count: "8 topic roadmap" },
+      mongodb: { title: "MongoDB interview topics", subtitle: "Master document schema design, aggregation pipelines, compound indexing, and NoSQL architecture.", badge: "🍃 MongoDB", count: "8 topic roadmap" }
+    };
+    const info = titles[track] || titles.java;
+    const heroH1 = document.querySelector(".page-hero h1");
+    const heroP = document.querySelector(".page-hero p:not(.eyebrow)");
+    const badgeSpan = document.querySelector(".page-hero-badge span strong");
+    const badgeSmall = document.querySelector(".page-hero-badge span small");
+    if (heroH1) heroH1.textContent = info.title;
+    if (heroP) heroP.textContent = info.subtitle;
+    if (badgeSpan) badgeSpan.textContent = info.badge;
+    if (badgeSmall) badgeSmall.textContent = info.count;
+
+    document.querySelectorAll(".track-tab").forEach(tab => {
+      tab.classList.toggle("active", tab.dataset.track === track);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    const track = getTrack();
+    updateHeroForTrack(track);
+
     const filterButtons = document.querySelectorAll(".filter-tab");
     const searchInput = document.getElementById("topic-search");
     let activeFilter = "all";

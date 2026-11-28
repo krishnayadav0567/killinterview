@@ -20,7 +20,7 @@
     <div class="container header-inner">
       <a class="brand" href="index.html" aria-label="Developer Interview Master home"><span class="brand-mark">&lt;/&gt;</span><span>Developer Interview Master</span></a>
       <button class="mobile-menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
-      <nav id="site-nav" class="site-nav" aria-label="Primary navigation"><a data-nav="home" href="index.html">Home</a><a data-nav="topics" href="topics.html">Topics</a><a data-nav="frontend" href="frontend-practice.html">Frontend Practice</a><a data-nav="progress" href="progress.html">My Progress</a></nav>
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation"><a data-nav="home" href="index.html">Home</a><a data-nav="topics" href="topics.html">Topics</a><a data-nav="frontend" href="frontend-practice.html">Frontend Practice</a><a data-nav="backend" href="backend-practice.html">Backend Practice</a><a data-nav="progress" href="progress.html">My Progress</a></nav>
       <button class="install-app-button" type="button" hidden>Install app</button>
       <div id="auth-container" class="auth-container" aria-live="polite"></div>
       <div class="header-search"><label class="sr-only" for="global-search">Search topics or questions</label><span class="search-icon" aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search topics or questions..." autocomplete="off" /><div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div></div>
@@ -28,9 +28,12 @@
   </header>
 
   <main class="page-main practice-page">
-    <div class="container practice-breadcrumb" style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="container practice-breadcrumb" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
       <div><a href="index.html">Home</a><span aria-hidden="true">›</span><a href="topics.html">Java</a><span aria-hidden="true">›</span><span>Java Practice Ground</span></div>
-      <div><a href="frontend-practice.html" class="button button-secondary" style="padding: 4px 12px; font-size: 12px; border-radius: 6px;">Switch to ⚛️ Frontend Practice (180 Qs)</a></div>
+      <div style="display: flex; gap: 6px;">
+        <a href="frontend-practice.html" class="button button-secondary" style="padding: 4px 12px; font-size: 12px; border-radius: 6px;">⚛️ Frontend (180 Qs)</a>
+        <a href="backend-practice.html" class="button button-secondary" style="padding: 4px 12px; font-size: 12px; border-radius: 6px; border-color: #10B981; color: #059669;">🚀 Backend & DB (180 Qs)</a>
+      </div>
     </div>
     <section class="container practice-hero">
       <div>

@@ -2,8 +2,18 @@
   function escapeHTML(value) { return window.DIM ? window.DIM.escapeHTML(value) : String(value ?? ""); }
 
   function renderProgress() {
-    const topics = window.JAVA_TOPICS || [];
-    const questions = window.JAVA_LEARNING_QUESTIONS || [];
+    const topics = [
+      ...(window.JAVA_TOPICS || []),
+      ...(window.NODE_TOPICS || []),
+      ...(window.SQL_TOPICS || []),
+      ...(window.MONGO_TOPICS || [])
+    ];
+    const questions = [
+      ...(window.JAVA_LEARNING_QUESTIONS || []),
+      ...(window.NODE_LEARNING_QUESTIONS || []),
+      ...(window.SQL_LEARNING_QUESTIONS || []),
+      ...(window.MONGO_LEARNING_QUESTIONS || [])
+    ];
     const state = window.DIMStorage.getState();
     const availableTopics = topics.filter((topic) => topic.contentAvailable);
     const learned = Object.keys(state.learnedQuestions).filter((id) => state.learnedQuestions[id]).length;

@@ -31,7 +31,11 @@
   }
 
   function getTopicTheory(topicId) {
-    return (window.JAVA_TOPIC_THEORY || {})[topicId] || null;
+    return (window.JAVA_TOPIC_THEORY || {})[topicId] ||
+           (window.NODE_TOPIC_THEORY || {})[topicId] ||
+           (window.SQL_TOPIC_THEORY || {})[topicId] ||
+           (window.MONGO_TOPIC_THEORY || {})[topicId] ||
+           null;
   }
 
   function renderTheoryFacts(subsection) {
@@ -131,7 +135,14 @@
       return;
     }
 
-    const questions = (window.JAVA_LEARNING_QUESTIONS || [])
+    const track = topicId.startsWith("node-") ? "nodejs" : (topicId.startsWith("sql-") ? "sql" : (topicId.startsWith("mongo-") ? "mongodb" : "java"));
+    const trackName = track === "nodejs" ? "Node.js" : (track === "sql" ? "SQL" : (track === "mongodb" ? "MongoDB" : "Java"));
+    const trackQuestions = (track === "nodejs" ? window.NODE_LEARNING_QUESTIONS
+      : (track === "sql" ? window.SQL_LEARNING_QUESTIONS
+      : (track === "mongodb" ? window.MONGO_LEARNING_QUESTIONS
+      : window.JAVA_LEARNING_QUESTIONS))) || [];
+
+    const questions = trackQuestions
       .filter((question) => question.topicId === topicId)
       .sort((a, b) => {
         const sectionOrder = { what: 0, why: 1, how: 2 };
@@ -139,19 +150,29 @@
         return sectionDifference || ((a.sectionOrder || 0) - (b.sectionOrder || 0));
       });
     const theory = getTopicTheory(topicId);
-    const stats = window.DIMStorage.getTopicStats(topicId, window.JAVA_LEARNING_QUESTIONS || []);
+    const stats = window.DIMStorage.getTopicStats(topicId, trackQuestions);
     const quizUrl = window.DIM.getQuizUrl(topicId);
 
-    if (breadcrumb) breadcrumb.textContent = topic.name;
+    if (breadcrumb) {
+      breadcrumb.textContent = topic.name;
+      const breadcrumbRow = document.querySelector(".breadcrumb-row");
+      if (breadcrumbRow) {
+        breadcrumbRow.innerHTML = `<a href="index.html">Home</a><span aria-hidden="true">›</span><a href="topics.html?track=${track}">${escapeHTML(trackName)}</a><span aria-hidden="true">›</span><span id="breadcrumb-topic">${escapeHTML(topic.name)}</span>`;
+      }
+    }
     if (hero) {
-      hero.innerHTML = `<div class="topic-hero-copy"><p class="eyebrow">Java learning path</p><h1>${escapeHTML(topic.name)}</h1><p>${escapeHTML(topic.description)}</p><div class="topic-hero-actions"><a class="button button-primary" href="${quizUrl}">Practice quiz <span aria-hidden="true">→</span></a><span class="topic-progress-copy"><span><strong id="topic-learned-count">${stats.learned}</strong>/${questions.length} learned</span><span><strong id="topic-solved-count">${stats.solved}</strong>/${questions.length} solved</span><button id="reset-topic-progress" class="button button-outline-danger topic-reset-button" type="button" ${stats.learned ? "" : "disabled"}>Reset learned</button></span></div></div><div class="topic-progress-ring"><strong id="topic-progress-percent">${stats.percentage}%</strong><small>learned</small></div>`;
+      hero.innerHTML = `<div class="topic-hero-copy"><p class="eyebrow">${escapeHTML(trackName)} learning path</p><h1>${escapeHTML(topic.name)}</h1><p>${escapeHTML(topic.description)}</p><div class="topic-hero-actions"><a class="button button-primary" href="${quizUrl}">Practice quiz <span aria-hidden="true">→</span></a><span class="topic-progress-copy"><span><strong id="topic-learned-count">${stats.learned}</strong>/${questions.length} learned</span><span><strong id="topic-solved-count">${stats.solved}</strong>/${questions.length} solved</span><button id="reset-topic-progress" class="button button-outline-danger topic-reset-button" type="button" ${stats.learned ? "" : "disabled"}>Reset learned</button></span></div></div><div class="topic-progress-ring"><strong id="topic-progress-percent">${stats.percentage}%</strong><small>learned</small></div>`;
     }
     if (content) {
-      const availableTopics = (window.JAVA_TOPICS || []).filter((item) => item.contentAvailable).sort((a, b) => a.order - b.order);
+      const trackTopics = (track === "nodejs" ? window.NODE_TOPICS
+        : (track === "sql" ? window.SQL_TOPICS
+        : (track === "mongodb" ? window.MONGO_TOPICS
+        : window.JAVA_TOPICS))) || [];
+      const availableTopics = trackTopics.filter((item) => item.contentAvailable).sort((a, b) => a.order - b.order);
       const currentIndex = availableTopics.findIndex((item) => item.id === topicId);
       const previousTopic = currentIndex > 0 ? availableTopics[currentIndex - 1] : null;
       const nextTopic = currentIndex >= 0 && currentIndex < availableTopics.length - 1 ? availableTopics[currentIndex + 1] : null;
-      content.innerHTML = `<div class="learning-toolbar"><div class="section-tabs" role="group" aria-label="Learning sections"><button class="section-tab active" type="button" data-section="theory">Theory</button><button class="section-tab" type="button" data-section="what">What</button><button class="section-tab" type="button" data-section="why">Why</button><button class="section-tab" type="button" data-section="how">How</button><button class="section-tab" type="button" data-section="all">All</button><button class="section-tab" type="button" data-section="done">Done</button></div><div><p id="learning-eyebrow" class="eyebrow">Topic theory</p><h2 id="learning-count" aria-live="polite">Complete guide to ${escapeHTML(topic.name)}</h2></div></div>${renderTheory(topic, theory)}<div id="learning-list" class="learning-list" hidden>${questions.map(renderQuestion).join("")}</div><nav class="topic-navigation" aria-label="Topic navigation">${previousTopic ? `<a class="button button-secondary" href="${window.DIM.getTopicUrl(previousTopic.id)}">← ${escapeHTML(previousTopic.name)}</a>` : `<span></span>`}${nextTopic ? `<a class="button button-primary" href="${window.DIM.getTopicUrl(nextTopic.id)}">${escapeHTML(nextTopic.name)} →</a>` : `<a class="button button-secondary" href="topics.html">Back to topics</a>`}</nav>`;
+      content.innerHTML = `<div class="learning-toolbar"><div class="section-tabs" role="group" aria-label="Learning sections"><button class="section-tab active" type="button" data-section="theory">Theory</button><button class="section-tab" type="button" data-section="what">What</button><button class="section-tab" type="button" data-section="why">Why</button><button class="section-tab" type="button" data-section="how">How</button><button class="section-tab" type="button" data-section="all">All</button><button class="section-tab" type="button" data-section="done">Done</button></div><div><p id="learning-eyebrow" class="eyebrow">Topic theory</p><h2 id="learning-count" aria-live="polite">Complete guide to ${escapeHTML(topic.name)}</h2></div></div>${renderTheory(topic, theory)}<div id="learning-list" class="learning-list" hidden>${questions.map(renderQuestion).join("")}</div><nav class="topic-navigation" aria-label="Topic navigation">${previousTopic ? `<a class="button button-secondary" href="${window.DIM.getTopicUrl(previousTopic.id)}">← ${escapeHTML(previousTopic.name)}</a>` : `<span></span>`}${nextTopic ? `<a class="button button-primary" href="${window.DIM.getTopicUrl(nextTopic.id)}">${escapeHTML(nextTopic.name)} →</a>` : `<a class="button button-secondary" href="topics.html?track=${track}">Back to topics</a>`}</nav>`;
     }
 
     const list = document.getElementById("learning-list");

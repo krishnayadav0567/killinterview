@@ -27,6 +27,7 @@
         <a data-nav="home" href="index.html">Home</a>
         <a data-nav="topics" href="topics.html">Topics</a>
         <a data-nav="frontend" href="frontend-practice.html">Frontend Practice</a>
+        <a data-nav="backend" href="backend-practice.html">Backend Practice</a>
         <a data-nav="progress" href="progress.html">My Progress</a>
       </nav>
       <button class="install-app-button" type="button" hidden>Install app</button>
@@ -50,11 +51,13 @@
           <div class="hero-actions">
             <a class="button button-primary" href="topics.html">Explore Java topics <span aria-hidden="true">→</span></a>
             <a class="button button-primary" style="background: #4F46E5;" href="frontend-practice.html">⚛️ Frontend Ground (180 Qs) <span aria-hidden="true">→</span></a>
+            <a class="button button-primary" style="background: #10B981;" href="backend-practice.html">🚀 Backend Ground (180 Qs) <span aria-hidden="true">→</span></a>
             <a class="button button-secondary" href="progress.html">View my progress</a>
           </div>
           <div class="hero-trust-row">
             <span><strong id="hero-topic-count">38</strong> Java topics</span>
-            <span><strong>180</strong> Frontend interview challenges</span>
+            <span><strong>180</strong> Frontend challenges</span>
+            <span><strong>180</strong> Backend & DB challenges</span>
             <span><strong>120</strong> practice MCQs</span>
           </div>
         </div>
@@ -126,23 +129,23 @@
             <div class="technology-meta"><span><strong>—</strong><small>Topics</small></span><span><strong>—</strong><small>Questions</small></span><span><strong>—</strong><small>Complete</small></span></div>
             <span class="button button-card button-disabled" aria-disabled="true">Path in progress</span>
           </article>
-          <article class="technology-card technology-card-disabled">
-            <div class="technology-card-top"><span class="technology-icon">N</span><span class="card-status">Coming soon</span></div>
+          <article class="technology-card technology-card-active">
+            <div class="technology-card-top"><span class="technology-icon">N</span><span class="card-status card-status-ready">Available now</span></div>
             <h3>Node.js</h3><p>Event-driven servers, streams, and backend JavaScript.</p>
-            <div class="technology-meta"><span><strong>—</strong><small>Topics</small></span><span><strong>—</strong><small>Questions</small></span><span><strong>—</strong><small>Complete</small></span></div>
-            <span class="button button-card button-disabled" aria-disabled="true">Path in progress</span>
+            <div class="technology-meta"><span><strong>8</strong><small>Topics</small></span><span><strong>60</strong><small>Questions</small></span><span><strong>0%</strong><small>Complete</small></span></div>
+            <a class="button button-card" href="backend-practice.html?track=node">Practice Node.js (60 Qs) <span aria-hidden="true">→</span></a>
           </article>
-          <article class="technology-card technology-card-disabled">
-            <div class="technology-card-top"><span class="technology-icon">DB</span><span class="card-status">Coming soon</span></div>
+          <article class="technology-card technology-card-active">
+            <div class="technology-card-top"><span class="technology-icon">DB</span><span class="card-status card-status-ready">Available now</span></div>
             <h3>SQL</h3><p>Queries, data modeling, joins, and transaction thinking.</p>
-            <div class="technology-meta"><span><strong>—</strong><small>Topics</small></span><span><strong>—</strong><small>Questions</small></span><span><strong>—</strong><small>Complete</small></span></div>
-            <span class="button button-card button-disabled" aria-disabled="true">Path in progress</span>
+            <div class="technology-meta"><span><strong>8</strong><small>Topics</small></span><span><strong>60</strong><small>Questions</small></span><span><strong>0%</strong><small>Complete</small></span></div>
+            <a class="button button-card" href="backend-practice.html?track=sql">Practice SQL (60 Qs) <span aria-hidden="true">→</span></a>
           </article>
-          <article class="technology-card technology-card-disabled">
-            <div class="technology-card-top"><span class="technology-icon">M</span><span class="card-status">Coming soon</span></div>
+          <article class="technology-card technology-card-active">
+            <div class="technology-card-top"><span class="technology-icon">M</span><span class="card-status card-status-ready">Available now</span></div>
             <h3>MongoDB</h3><p>Document modeling, indexes, and practical NoSQL trade-offs.</p>
-            <div class="technology-meta"><span><strong>—</strong><small>Topics</small></span><span><strong>—</strong><small>Questions</small></span><span><strong>—</strong><small>Complete</small></span></div>
-            <span class="button button-card button-disabled" aria-disabled="true">Path in progress</span>
+            <div class="technology-meta"><span><strong>8</strong><small>Topics</small></span><span><strong>60</strong><small>Questions</small></span><span><strong>0%</strong><small>Complete</small></span></div>
+            <a class="button button-card" href="backend-practice.html?track=mongodb">Practice MongoDB (60 Qs) <span aria-hidden="true">→</span></a>
           </article>
           <article class="technology-card technology-card-disabled">
             <div class="technology-card-top"><span class="technology-icon">DS</span><span class="card-status">Coming soon</span></div>
@@ -236,6 +239,10 @@
   <script src="data/java/hashmap-concurrency.js"></script>
   <script src="data/java/functional-streams.js"></script>
   <script src="data/java/jvm-system.js"></script>
+  <script src="data/backend/node-study.js"></script>
+  <script src="data/backend/sql-study.js"></script>
+  <script src="data/backend/mongo-study.js"></script>
+  <script src="js/backend-storage.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/firebase-auth.js"></script>
   <script src="js/coding-practice.js"></script>

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -15,21 +16,38 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
 </head>
+
 <body data-page="topics">
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="index.html" aria-label="Developer Interview Master home"><span class="brand-mark">&lt;/&gt;</span><span>Developer Interview Master</span></a>
+      <a class="brand" href="index.html" aria-label="Developer Interview Master home"><span
+          class="brand-mark">&lt;/&gt;</span><span>Developer Interview Master</span></a>
       <button class="mobile-menu-button" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
-      <nav id="site-nav" class="site-nav" aria-label="Primary navigation"><a data-nav="home" href="index.html">Home</a><a data-nav="topics" href="topics.html">Topics</a><a data-nav="frontend" href="frontend-practice.html">Frontend Practice</a><a data-nav="progress" href="progress.html">My Progress</a></nav><button class="install-app-button" type="button" hidden>Install app</button><div id="auth-container" class="auth-container" aria-live="polite"></div>
-      <div class="header-search"><label class="sr-only" for="global-search">Search topics and questions</label><span class="search-icon" aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search topics or questions..." autocomplete="off" /><div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div></div>
+      <nav id="site-nav" class="site-nav" aria-label="Primary navigation"><a data-nav="home"
+          href="index.html">Home</a><a data-nav="topics" href="topics.html">Topics</a><a data-nav="frontend"
+          href="frontend-practice.html">Frontend Practice</a><a data-nav="backend" href="backend-practice.html">Backend
+          Practice</a><a data-nav="progress" href="progress.html">My Progress</a></nav><button
+        class="install-app-button" type="button" hidden>Install app</button>
+      <div id="auth-container" class="auth-container" aria-live="polite"></div>
+      <div class="header-search"><label class="sr-only" for="global-search">Search topics and questions</label><span
+          class="search-icon" aria-hidden="true">⌕</span><input id="global-search" type="search"
+          placeholder="Search topics or questions..." autocomplete="off" />
+        <div id="search-results" class="search-results" role="listbox" aria-label="Search results"></div>
+      </div>
     </div>
   </header>
 
   <main class="page-main">
     <section class="page-hero compact-hero">
       <div class="container page-hero-inner">
-        <div><p class="eyebrow">Java learning path</p><h1>Java interview topics</h1><p>Move from fundamentals to JVM internals with a structured path designed for real interview conversations.</p></div>
-        <div class="page-hero-badge"><span class="badge-icon">☕</span><span><strong>Java</strong><small>38 topic roadmap</small></span></div>
+        <div>
+          <p class="eyebrow">Java learning path</p>
+          <h1>Java interview topics</h1>
+          <p>Move from fundamentals to JVM internals with a structured path designed for real interview conversations.
+          </p>
+        </div>
+        <div class="page-hero-badge"><span class="badge-icon">☕</span><span><strong>Java</strong><small>38 topic
+              roadmap</small></span></div>
       </div>
     </section>
 
@@ -42,18 +60,46 @@
       <a class="button button-primary" href="practice.html">Open Java Ground <span aria-hidden="true">→</span></a>
     </section>
 
-    <section class="container java-practice-callout" style="margin-top: 16px; border-color: #C7D2FE; background: #EEF2FF;" aria-labelledby="fe-practice-ground-title">
+    <section class="container java-practice-callout"
+      style="margin-top: 16px; border-color: #C7D2FE; background: #EEF2FF;" aria-labelledby="fe-practice-ground-title">
       <div>
         <p class="eyebrow" style="color: #4F46E5;">HTML, CSS & React coding challenges</p>
         <h2 id="fe-practice-ground-title" style="color: #1E1B4B;">Frontend Practice Ground (180 Questions)</h2>
-        <p style="color: #312E81;">Practice 60 HTML, 60 CSS, and 60 React challenges across Junior, Mid, and Senior difficulty with live in-browser preview, Babel JSX compilation, and automated test evaluation.</p>
+        <p style="color: #312E81;">Practice 60 HTML, 60 CSS, and 60 React challenges across Junior, Mid, and Senior
+          difficulty with live in-browser preview, Babel JSX compilation, and automated test evaluation.</p>
       </div>
-      <a class="button button-primary" style="background: #4F46E5;" href="frontend-practice.html">Open Frontend Ground (180 Qs) <span aria-hidden="true">→</span></a>
+      <a class="button button-primary" style="background: #4F46E5;" href="frontend-practice.html">Open Frontend Ground
+        (180 Qs) <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="container java-practice-callout"
+      style="margin-top: 16px; border-color: #A7F3D0; background: #ECFDF5;" aria-labelledby="be-practice-ground-title">
+      <div>
+        <p class="eyebrow" style="color: #059669;">Node.js, SQL & MongoDB interactive practice</p>
+        <h2 id="be-practice-ground-title" style="color: #064E3B;">Backend & Database Ground (180 Challenges)</h2>
+        <p style="color: #065F46;">Practice 60 Node.js, 60 SQL, and 60 MongoDB challenges across Junior, Mid, and Senior
+          levels with interactive in-browser query execution, relational data tables, and automated test validation.</p>
+      </div>
+      <a class="button button-primary" style="background: #10B981;" href="backend-practice.html">Open Backend Ground
+        (180 Qs) <span aria-hidden="true">→</span></a>
     </section>
 
     <section class="container topic-dashboard-section">
+      <div class="track-switcher-row" style="display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;"
+        role="tablist" aria-label="Topic Learning Track">
+        <a class="button button-secondary track-tab active" data-track="java" href="topics.html?track=java">☕ Java (38
+          Topics)</a>
+        <a class="button button-secondary track-tab" data-track="nodejs" href="topics.html?track=nodejs">🟢 Node.js (8
+          Topics)</a>
+        <a class="button button-secondary track-tab" data-track="sql" href="topics.html?track=sql">🔵 SQL (8 Topics)</a>
+        <a class="button button-secondary track-tab" data-track="mongodb" href="topics.html?track=mongodb">🍃 MongoDB (8
+          Topics)</a>
+      </div>
+
       <div class="dashboard-toolbar">
-        <div class="toolbar-search"><label class="sr-only" for="topic-search">Filter Java topics</label><span aria-hidden="true">⌕</span><input id="topic-search" type="search" placeholder="Filter Java topics..." /></div>
+        <div class="toolbar-search"><label class="sr-only" for="topic-search">Filter Java topics</label><span
+            aria-hidden="true">⌕</span><input id="topic-search" type="search" placeholder="Filter Java topics..." />
+        </div>
         <div class="filter-tabs" role="group" aria-label="Topic progress filter">
           <button class="filter-tab active" type="button" data-filter="all">All Topics</button>
           <button class="filter-tab" type="button" data-filter="not-started">Not Started</button>
@@ -66,7 +112,10 @@
     </section>
   </main>
 
-  <footer class="site-footer"><div class="container footer-inner"><span>© <span id="current-year"></span> Developer Interview Master</span><span>Java path · Learn with intent.</span></div></footer>
+  <footer class="site-footer">
+    <div class="container footer-inner"><span>© <span id="current-year"></span> Developer Interview
+        Master</span><span>Java path · Learn with intent.</span></div>
+  </footer>
 
   <script src="data/java-topics.js"></script>
   <script src="data/java/index.js"></script>
@@ -97,6 +146,9 @@
   <script src="data/java/hashmap-concurrency.js"></script>
   <script src="data/java/functional-streams.js"></script>
   <script src="data/java/jvm-system.js"></script>
+  <script src="data/backend/node-study.js"></script>
+  <script src="data/backend/sql-study.js"></script>
+  <script src="data/backend/mongo-study.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/firebase-auth.js"></script>
@@ -105,4 +157,5 @@
   <script src="js/app.js?v=28"></script>
   <script src="js/topics.js"></script>
 </body>
+
 </html>
