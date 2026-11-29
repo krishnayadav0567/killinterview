@@ -469,6 +469,53 @@ body.backend-practice-page {
   background: #334155;
 }
 
+.be-font-controls {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--be-border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.be-font-btn {
+  background: transparent;
+  border: none;
+  color: #CBD5E1;
+  font-size: 14px;
+  font-weight: 700;
+  width: 24px;
+  height: 26px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.be-font-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+.be-font-size-label {
+  font-size: 11px;
+  font-family: monospace;
+  color: #94A3B8;
+  padding: 0 5px;
+  user-select: none;
+}
+
+.be-btn-format {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7DD3FC;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.be-btn-format:hover {
+  background: rgba(56, 189, 248, 0.22);
+  color: #FFFFFF;
+}
+
 .be-editor-container {
   flex: 1;
   position: relative;
@@ -673,7 +720,7 @@ body.backend-practice-page {
 /* Toast notifications */
 .be-toast {
   position: fixed;
-  bottom: 24px;
+  bottom: 110px;
   right: 24px;
   background: #1E293B;
   color: #FFFFFF;

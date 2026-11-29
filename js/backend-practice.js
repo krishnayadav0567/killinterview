@@ -994,8 +994,51 @@
       results.push({ id: tc.id, description: tc.description, passed, message });
     }
 
+    saveQuestionOutput(q.id, executionOutput, state.consoleLogs, results);
     renderRightPanel(results);
     return results;
+  }
+
+  function saveActiveQuestionState(q) {
+    if (!q) return;
+    try {
+      window.localStorage.setItem("be-last-active-state", JSON.stringify({
+        section: state.currentSection,
+        level: state.currentLevel,
+        questionId: q.id
+      }));
+    } catch (e) {}
+  }
+
+  function saveQuestionOutput(questionId, executionResult, consoleLogs, testResults) {
+    if (!questionId) return;
+    try {
+      const raw = window.localStorage.getItem("be-last-outputs-v1");
+      const map = raw ? JSON.parse(raw) : {};
+      let safeResult = executionResult;
+      try {
+        JSON.stringify(executionResult);
+      } catch (e) {
+        safeResult = String(executionResult);
+      }
+      map[questionId] = {
+        lastExecutionResult: safeResult,
+        consoleLogs: Array.isArray(consoleLogs) ? consoleLogs : [],
+        testResults: Array.isArray(testResults) ? testResults : []
+      };
+      window.localStorage.setItem("be-last-outputs-v1", JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  function getSavedQuestionOutput(questionId) {
+    if (!questionId) return null;
+    try {
+      const raw = window.localStorage.getItem("be-last-outputs-v1");
+      const map = raw ? JSON.parse(raw) : {};
+      return map[questionId] || null;
+    } catch (e) {
+      return null;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1084,9 +1127,15 @@
       editor.value = state.currentCode;
     }
 
+    saveActiveQuestionState(q);
+
+    const savedOut = getSavedQuestionOutput(q.id);
+    state.lastExecutionResult = savedOut ? savedOut.lastExecutionResult : null;
+    state.consoleLogs = savedOut ? (savedOut.consoleLogs || []) : [];
+
     renderSchemaViewer(q);
     renderNavigatorStrip();
-    renderRightPanel([]);
+    renderRightPanel(savedOut ? (savedOut.testResults || []) : []);
   }
 
   function renderSchemaViewer(q) {
@@ -1240,6 +1289,69 @@
       toast.style.opacity = "0";
       setTimeout(() => toast.remove(), 200);
     }, 3500);
+  }
+
+  function formatDocumentCode(rawCode, section) {
+    const code = String(rawCode || "").replace(/\r\n/g, "\n");
+    if (!code.trim()) return code;
+
+    if (section === "sql") {
+      // Preserve leading comment lines, format SQL clauses cleanly
+      const lines = code.split("\n");
+      const commentLines = [];
+      const bodyLines = [];
+      lines.forEach(l => {
+        if (!bodyLines.length && l.trim().startsWith("--")) commentLines.push(l.trim());
+        else bodyLines.push(l.trim());
+      });
+      let sql = bodyLines.join(" ").replace(/\s+/g, " ").trim();
+      const keywords = [
+        "SELECT DISTINCT", "SELECT", "FROM", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN",
+        "JOIN", "ON", "WHERE", "GROUP BY", "HAVING", "ORDER BY", "LIMIT", "AND", "OR",
+        "AS", "ASC", "DESC", "IN", "BETWEEN", "LIKE", "IS NOT NULL", "IS NULL",
+        "COUNT", "SUM", "AVG", "MIN", "MAX"
+      ];
+      keywords.forEach(kw => {
+        const re = new RegExp("\\b" + kw.replace(/ /g, "\\s+") + "\\b", "gi");
+        sql = sql.replace(re, kw);
+      });
+      ["FROM", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "WHERE", "GROUP BY", "HAVING", "ORDER BY", "LIMIT"].forEach(cl => {
+        const re = new RegExp("\\s+(" + cl + ")\\b", "g");
+        sql = sql.replace(re, "\n$1");
+      });
+      const prefix = commentLines.length ? commentLines.join("\n") + "\n" : "";
+      return prefix + sql + (sql.endsWith(";") ? "" : ";");
+    }
+
+    // JS / Node.js / MongoDB 2-space indent formatter
+    const rawLines = code.split("\n");
+    let indent = 0;
+    const formatted = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const trimmed = rawLines[i].trim();
+      if (!trimmed) {
+        if (formatted.length && formatted[formatted.length - 1] !== "") formatted.push("");
+        continue;
+      }
+      if (/^[}\])]/.test(trimmed)) indent = Math.max(0, indent - 1);
+      formatted.push("  ".repeat(indent) + trimmed);
+      const opens = (trimmed.match(/[{(\[]/g) || []).length;
+      const closes = (trimmed.match(/[})\]]/g) || []).length;
+      const net = opens - closes;
+      if (net > 0) indent += net;
+      else if (net < 0 && !/^[}\])]/.test(trimmed)) indent = Math.max(0, indent + net);
+    }
+    return formatted.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
+  }
+
+  function applyEditorFontSize(size) {
+    const clamped = Math.max(11, Math.min(24, Number(size) || 14));
+    state.editorFontSize = clamped;
+    const editor = byId("be-code-editor");
+    if (editor) editor.style.fontSize = clamped + "px";
+    const label = byId("be-font-size-label");
+    if (label) label.textContent = clamped + "px";
+    try { window.localStorage.setItem("be-editor-font-size", String(clamped)); } catch (e) {}
   }
 
   function ensurePreviewOpen() {
@@ -1477,6 +1589,16 @@
           return;
         }
 
+        // Shift + Alt + F -> Format Document
+        if (e.shiftKey && e.altKey && key === "f") {
+          e.preventDefault();
+          const q = currentQuestion();
+          editor.value = formatDocumentCode(editor.value, q ? q.section : "node");
+          syncCode();
+          showToast("Document formatted.", "success");
+          return;
+        }
+
         // Ctrl+A on Mac (or non-meta) -> Select all
         if (e.ctrlKey && !e.metaKey && key === "a") {
           e.preventDefault();
@@ -1566,6 +1688,27 @@
       submitBtn.addEventListener("click", handleSubmit);
     }
 
+    const formatBtn = byId("be-btn-format");
+    if (formatBtn && editor) {
+      formatBtn.addEventListener("click", () => {
+        const q = currentQuestion();
+        editor.value = formatDocumentCode(editor.value, q ? q.section : "node");
+        state.currentCode = editor.value;
+        if (q && window.DIMBackendStorage) {
+          window.DIMBackendStorage.saveDraft(q.id, { code: state.currentCode });
+        }
+        showToast("Document formatted.", "success");
+      });
+    }
+
+    const fontDecBtn = byId("be-btn-font-dec");
+    const fontIncBtn = byId("be-btn-font-inc");
+    let savedFont = 14;
+    try { savedFont = Number(window.localStorage.getItem("be-editor-font-size")) || 14; } catch (e) {}
+    applyEditorFontSize(savedFont);
+    if (fontDecBtn) fontDecBtn.addEventListener("click", () => applyEditorFontSize((state.editorFontSize || 14) - 1));
+    if (fontIncBtn) fontIncBtn.addEventListener("click", () => applyEditorFontSize((state.editorFontSize || 14) + 1));
+
     const resetBtn = byId("be-btn-reset");
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
@@ -1587,6 +1730,27 @@
         }
       });
     }
+
+    // Restore last clicked question, section & level before loading
+    try {
+      const savedNav = JSON.parse(window.localStorage.getItem("be-last-active-state") || "null");
+      if (savedNav) {
+        if (savedNav.section) state.currentSection = savedNav.section;
+        if (savedNav.level) state.currentLevel = savedNav.level;
+        document.querySelectorAll(".be-sec-tab").forEach(t => {
+          const active = t.dataset.sec === state.currentSection;
+          t.classList.toggle("active", active);
+          t.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        document.querySelectorAll(".be-level-btn").forEach(b => {
+          b.classList.toggle("active", b.dataset.level === state.currentLevel);
+        });
+        if (savedNav.questionId) {
+          const idx = filteredQuestions().findIndex(item => item.id === savedNav.questionId);
+          if (idx >= 0) state.currentIndex = idx;
+        }
+      }
+    } catch (e) {}
 
     initPanelResizers();
     loadCurrentQuestion();
