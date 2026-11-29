@@ -134,6 +134,265 @@
       state.consoleLogs.push({ type: "error", message: msg });
     };
 
+    // In-memory Virtual File System for fs / fs/promises
+    const vfs = {
+      "./test.txt": "Hello from Node.js virtual file!",
+      "test.txt": "Hello from Node.js virtual file!",
+      "./contacts.txt": "Alice: +1-555-0101\nBob: +1-555-0102\n",
+      "./sample.txt": "Stream chunk 1 | Stream chunk 2 | Stream chunk 3"
+    };
+    const normPath = (p) => String(p || "").replace(/^\.\//, "");
+
+    const mockFs = {
+      writeFileSync: (p, data) => { vfs[normPath(p)] = String(data); vfs["./" + normPath(p)] = String(data); },
+      appendFileSync: (p, data) => {
+        const k = normPath(p);
+        vfs[k] = (vfs[k] || "") + String(data);
+        vfs["./" + k] = vfs[k];
+      },
+      readFileSync: (p, enc) => {
+        const k = normPath(p);
+        if (!(k in vfs)) throw new Error("ENOENT: no such file or directory, open '" + p + "'");
+        return enc ? vfs[k] : mockBuffer.from(vfs[k]);
+      },
+      unlinkSync: (p) => { const k = normPath(p); delete vfs[k]; delete vfs["./" + k]; },
+      existsSync: (p) => normPath(p) in vfs,
+      statSync: (p) => ({ isFile: () => normPath(p) in vfs, size: (vfs[normPath(p)] || "").length }),
+      readFile: (p, encOrCb, maybeCb) => {
+        const cb = typeof encOrCb === "function" ? encOrCb : maybeCb;
+        const enc = typeof encOrCb === "string" ? encOrCb : null;
+        setTimeout(() => {
+          try {
+            const data = mockFs.readFileSync(p, enc);
+            if (cb) cb(null, data);
+          } catch (e) {
+            if (cb) cb(e);
+          }
+        }, 0);
+      },
+      writeFile: (p, data, cb) => {
+        setTimeout(() => {
+          mockFs.writeFileSync(p, data);
+          if (cb) cb(null);
+        }, 0);
+      },
+      createReadStream: (p) => ({
+        _data: vfs[normPath(p)] || "",
+        on(ev, fn) {
+          if (ev === "data") fn(this._data);
+          if (ev === "end") fn();
+          return this;
+        },
+        pipe(dest) {
+          if (dest && typeof dest.write === "function") dest.write(this._data);
+          if (dest && typeof dest.end === "function") dest.end();
+          return dest;
+        }
+      }),
+      createWriteStream: (p) => ({
+        write(chunk) { mockFs.appendFileSync(p, chunk); return true; },
+        end() {}
+      }),
+      promises: {
+        readFile: async (p, enc) => mockFs.readFileSync(p, enc),
+        writeFile: async (p, data) => mockFs.writeFileSync(p, data),
+        appendFile: async (p, data) => mockFs.appendFileSync(p, data)
+      }
+    };
+
+    const mockUrl = {
+      parse: (rawUrl, parseQueryString = false) => {
+        const u = new URL(String(rawUrl || "/"), "http://localhost");
+        const query = parseQueryString ? Object.fromEntries(u.searchParams.entries()) : u.search.replace(/^\?/, "");
+        return { pathname: u.pathname, path: u.pathname + u.search, search: u.search, query };
+      },
+      URL,
+      URLSearchParams
+    };
+
+    const mockHttp = {
+      createServer: (handler) => {
+        const server = {
+          _handler: handler,
+          listen: (port, cb) => { if (typeof cb === "function") cb(); return server; },
+          _handle: (method = "GET", reqUrl = "/", body = null, headers = {}) => {
+            const req = { method: method.toUpperCase(), url: reqUrl, headers, body };
+            const resState = { statusCode: 200, headers: {}, body: "" };
+            const res = {
+              statusCode: 200,
+              setHeader: (k, v) => { resState.headers[k.toLowerCase()] = v; },
+              writeHead: (code, hdrs = {}) => {
+                resState.statusCode = code;
+                Object.entries(hdrs).forEach(([k, v]) => { resState.headers[k.toLowerCase()] = v; });
+              },
+              write: (chunk) => { resState.body += String(chunk); },
+              end: (chunk) => {
+                if (chunk !== undefined) resState.body += String(chunk);
+                if (res.statusCode && resState.statusCode === 200) resState.statusCode = res.statusCode;
+              }
+            };
+            if (typeof handler === "function") handler(req, res);
+            resState.statusCode = res.statusCode !== 200 ? res.statusCode : resState.statusCode;
+            return resState;
+          }
+        };
+        return server;
+      }
+    };
+
+    const createExpressRouter = () => {
+      const routes = [];
+      const middlewares = [];
+      const addRoute = (method, path, ...handlers) => {
+        routes.push({ method, path, handlers });
+      };
+      const router = {
+        use: (pathOrFn, maybeFn) => {
+          if (typeof pathOrFn === "string" && maybeFn && maybeFn._isRouter) {
+            maybeFn._routes.forEach(r => routes.push({ ...r, path: (pathOrFn.replace(/\/$/, "") + r.path) || "/" }));
+          } else if (typeof pathOrFn === "function") {
+            middlewares.push(pathOrFn);
+          } else if (typeof pathOrFn === "string" && typeof maybeFn === "function") {
+            middlewares.push((req, res, next) => req.path.startsWith(pathOrFn) ? maybeFn(req, res, next) : next());
+          }
+        },
+        get: (p, ...h) => addRoute("GET", p, ...h),
+        post: (p, ...h) => addRoute("POST", p, ...h),
+        put: (p, ...h) => addRoute("PUT", p, ...h),
+        patch: (p, ...h) => addRoute("PATCH", p, ...h),
+        delete: (p, ...h) => addRoute("DELETE", p, ...h),
+        listen: (port, cb) => { if (typeof cb === "function") cb(); return router; },
+        _isRouter: true,
+        _routes: routes,
+        _dispatch: async (method = "GET", rawUrl = "/", opts = {}) => {
+          const u = new URL(rawUrl, "http://localhost");
+          const req = {
+            method: method.toUpperCase(),
+            url: rawUrl,
+            path: u.pathname,
+            query: Object.fromEntries(u.searchParams.entries()),
+            params: {},
+            headers: opts.headers || {},
+            cookies: opts.cookies || {},
+            body: opts.body || {},
+            file: opts.file || null,
+            user: opts.user || null
+          };
+          const out = { status: 200, headers: {}, cookies: {}, body: null, redirectedTo: null, rendered: null };
+          const res = {
+            status: (code) => { out.status = code; return res; },
+            setHeader: (k, v) => { out.headers[k.toLowerCase()] = v; return res; },
+            set: (k, v) => { out.headers[k.toLowerCase()] = v; return res; },
+            cookie: (k, v, cOpts) => { out.cookies[k] = { value: v, options: cOpts || {} }; return res; },
+            clearCookie: (k) => { delete out.cookies[k]; return res; },
+            send: (data) => { out.body = data; return res; },
+            json: (data) => { out.body = data; return res; },
+            end: (data) => { if (data !== undefined) out.body = data; return res; },
+            redirect: (target) => { out.status = out.status === 200 ? 302 : out.status; out.redirectedTo = target; return res; },
+            render: (view, locals = {}) => { out.rendered = { view, locals }; out.body = out.rendered; return res; }
+          };
+
+          let stopped = false;
+          for (const mw of middlewares) {
+            let nextCalled = false;
+            await mw(req, res, () => { nextCalled = true; });
+            if (!nextCalled || out.body !== null || out.redirectedTo !== null) {
+              stopped = true;
+              break;
+            }
+          }
+          if (!stopped) {
+            const matched = routes.find(r => {
+              if (r.method !== req.method) return false;
+              const rParts = r.path.split("/").filter(Boolean);
+              const uParts = req.path.split("/").filter(Boolean);
+              if (rParts.length !== uParts.length) return false;
+              const params = {};
+              for (let i = 0; i < rParts.length; i++) {
+                if (rParts[i].startsWith(":")) params[rParts[i].slice(1)] = uParts[i];
+                else if (rParts[i] !== uParts[i]) return false;
+              }
+              req.params = params;
+              return true;
+            });
+            if (matched) {
+              for (const h of matched.handlers) {
+                let nextCalled = false;
+                await h(req, res, () => { nextCalled = true; });
+                if (!nextCalled && (out.body !== null || out.redirectedTo !== null)) break;
+              }
+            } else {
+              out.status = 404;
+              out.body = { error: "Not Found" };
+            }
+          }
+          return out;
+        }
+      };
+      return router;
+    };
+
+    const mockExpress = () => createExpressRouter();
+    mockExpress.json = () => (req, res, next) => next();
+    mockExpress.urlencoded = () => (req, res, next) => next();
+    mockExpress.static = () => (req, res, next) => next();
+    mockExpress.Router = () => createExpressRouter();
+
+    const mockJwt = {
+      sign: (payload, secret) => {
+        const hdr = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+        const body = btoa(JSON.stringify(payload));
+        const sig = btoa(String(secret || "secret") + "." + body).slice(0, 12);
+        return `${hdr}.${body}.${sig}`;
+      },
+      verify: (token, secret) => {
+        if (!token || typeof token !== "string" || token.split(".").length !== 3) {
+          throw new Error("Invalid token");
+        }
+        const [, body, sig] = token.split(".");
+        const expectedSig = btoa(String(secret || "secret") + "." + body).slice(0, 12);
+        if (sig !== expectedSig) throw new Error("Invalid signature");
+        return JSON.parse(atob(body));
+      },
+      decode: (token) => {
+        const parts = String(token || "").split(".");
+        return parts.length === 3 ? JSON.parse(atob(parts[1])) : null;
+      }
+    };
+
+    const mockMongoose = {
+      connect: async () => ({ connection: { readyState: 1 } }),
+      Schema: class Schema {
+        constructor(def, opts) { this.definition = def; this.options = opts || {}; }
+      },
+      model: (name, schema) => {
+        const store = [];
+        return {
+          modelName: name,
+          schema,
+          create: async (doc) => {
+            const item = { _id: "id_" + (store.length + 1), ...doc };
+            store.push(item);
+            return item;
+          },
+          find: async (filter = {}) => store.filter(d => Object.entries(filter).every(([k, v]) => d[k] === v)),
+          findOne: async (filter = {}) => store.find(d => Object.entries(filter).every(([k, v]) => d[k] === v)) || null,
+          findById: async (id) => store.find(d => d._id === id) || null,
+          findByIdAndUpdate: async (id, upd) => {
+            const idx = store.findIndex(d => d._id === id);
+            if (idx === -1) return null;
+            store[idx] = { ...store[idx], ...(upd.$set || upd) };
+            return store[idx];
+          },
+          findByIdAndDelete: async (id) => {
+            const idx = store.findIndex(d => d._id === id);
+            if (idx === -1) return null;
+            return store.splice(idx, 1)[0];
+          }
+        };
+      }
+    };
+
     // Shims for standard Node.js built-ins
     const mockEvents = {
       EventEmitter: class EventEmitter {
@@ -150,13 +409,54 @@
     };
 
     const mockBuffer = {
-      from: (val, enc) => ({ val, toString: (e) => String(val), length: String(val).length }),
+      from: (val) => ({ val, toString: () => String(val), length: String(val).length }),
       alloc: (size) => ({ length: size, fill: 0 }),
       allocUnsafe: (size) => ({ length: size }),
       concat: (list) => ({ list, toString: () => list.map(b => (b.toString ? b.toString() : String(b))).join("") })
     };
 
+    const mockCluster = {
+      isPrimary: true,
+      isMaster: true,
+      workers: [],
+      fork: () => { const w = { id: mockCluster.workers.length + 1 }; mockCluster.workers.push(w); return w; },
+      on: () => mockCluster
+    };
+
+    const mockCrypto = {
+      randomBytes: (n) => ({ toString: () => "a1b2c3d4e5f6".slice(0, n * 2) }),
+      createHmac: (alg, key) => ({
+        _val: "",
+        update(str) { this._val += String(str); return this; },
+        digest() {
+          let hash = 0;
+          const full = String(key) + ":" + this._val;
+          for (let i = 0; i < full.length; i++) hash = ((hash << 5) - hash + full.charCodeAt(i)) | 0;
+          return Math.abs(hash).toString(16).padStart(8, "0");
+        }
+      }),
+      createHash: (alg) => mockCrypto.createHmac(alg, "hash")
+    };
+
     const mockRequire = (mod) => {
+      if (mod === "fs") return mockFs;
+      if (mod === "fs/promises") return mockFs.promises;
+      if (mod === "http") return mockHttp;
+      if (mod === "url") return mockUrl;
+      if (mod === "os") return { cpus: () => [{}, {}, {}, {}], platform: () => "linux", arch: () => "x64" };
+      if (mod === "cluster") return mockCluster;
+      if (mod === "crypto") return mockCrypto;
+      if (mod === "express") return mockExpress;
+      if (mod === "jsonwebtoken") return mockJwt;
+      if (mod === "mongoose") return mockMongoose;
+      if (mod === "multer") {
+        const m = () => ({ single: () => (req, res, next) => next() });
+        m.diskStorage = (cfg) => cfg;
+        return m;
+      }
+      if (mod === "socket.io") {
+        return { Server: class { constructor() { this._h = {}; } on(e, f) { this._h[e] = f; } emit() {} } };
+      }
       if (mod === "events") return mockEvents;
       if (mod === "buffer") return { Buffer: mockBuffer };
       if (mod === "path") return {
@@ -166,17 +466,18 @@
         extname: (p) => "." + p.split(".").pop()
       };
       if (mod === "stream" || mod === "stream/promises") return {
-        pipeline: async (...streams) => true,
+        pipeline: async () => true,
         Readable: class { pipe(dest) { return dest; } },
-        Writable: class { write(chunk) { return true; } end() {} }
+        Writable: class { write() { return true; } end() {} }
       };
       return {};
     };
 
+    const mockProcess = { version: "v20.11.0", platform: "linux", env: { PORT: "8000", NODE_ENV: "development" } };
     const moduleObj = { exports: {} };
     try {
-      const fn = new Function("require", "module", "exports", "console", "Buffer", userCode);
-      fn(mockRequire, moduleObj, moduleObj.exports, { log: logCapture, error: errorCapture }, mockBuffer);
+      const fn = new Function("require", "module", "exports", "console", "Buffer", "process", userCode);
+      fn(mockRequire, moduleObj, moduleObj.exports, { log: logCapture, error: errorCapture }, mockBuffer, mockProcess);
       return { success: true, exported: moduleObj.exports };
     } catch (err) {
       errorCapture("Execution Error: " + err.message);
@@ -184,61 +485,258 @@
     }
   }
 
-  // 2. In-browser SQL Relational Engine (fast lightweight query interpreter)
+  // 2. In-browser SQL Relational Engine (supports SELECT, DISTINCT, JOIN, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT)
   function executeSqlQuery(sqlQuery) {
     state.consoleLogs = [];
-    const query = (sqlQuery || "").trim().replace(/;+$/, "");
-    if (!query) return [];
+    const cleaned = (sqlQuery || "")
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/;+$/, "");
+    if (!cleaned) return [];
+
+    const stripPrefix = (col) => String(col || "").trim().replace(/^[a-zA-Z0-9_]+\./, "");
+
+    const evalCondition = (row, condStr) => {
+      const c = condStr.trim();
+      if (!c) return true;
+      // Handle OR (split outside parentheses/quotes)
+      if (/\s+OR\s+/i.test(c)) {
+        return c.split(/\s+OR\s+/i).some(part => evalCondition(row, part));
+      }
+      // Handle AND
+      if (/\s+AND\s+/i.test(c) && !/BETWEEN/i.test(c)) {
+        return c.split(/\s+AND\s+/i).every(part => evalCondition(row, part));
+      }
+      // Handle BETWEEN ... AND ...
+      const betweenMatch = c.match(/^([a-zA-Z0-9_.]+)\s+BETWEEN\s+([^\s]+)\s+AND\s+([^\s]+)$/i);
+      if (betweenMatch) {
+        const col = stripPrefix(betweenMatch[1]);
+        const v1 = Number(betweenMatch[2].replace(/['"]/g, ""));
+        const v2 = Number(betweenMatch[3].replace(/['"]/g, ""));
+        const rv = row[col];
+        return rv !== null && rv !== undefined && Number(rv) >= v1 && Number(rv) <= v2;
+      }
+      // Handle IS NOT NULL / IS NULL
+      const isNullMatch = c.match(/^([a-zA-Z0-9_.]+)\s+IS\s+(NOT\s+)?NULL$/i);
+      if (isNullMatch) {
+        const col = stripPrefix(isNullMatch[1]);
+        const isNull = row[col] === null || row[col] === undefined;
+        return isNullMatch[2] ? !isNull : isNull;
+      }
+      // Handle IN (...)
+      const inMatch = c.match(/^([a-zA-Z0-9_.]+)\s+(NOT\s+)?IN\s*\(([^)]+)\)$/i);
+      if (inMatch) {
+        const col = stripPrefix(inMatch[1]);
+        const items = inMatch[3].split(",").map(s => s.trim().replace(/^['"]|['"]$/g, "").toLowerCase());
+        const matched = items.includes(String(row[col] ?? "").toLowerCase());
+        return inMatch[2] ? !matched : matched;
+      }
+      // Handle LIKE
+      const likeMatch = c.match(/^([a-zA-Z0-9_.]+)\s+LIKE\s+['"]([^'"]+)['"]$/i);
+      if (likeMatch) {
+        const col = stripPrefix(likeMatch[1]);
+        const pattern = "^" + likeMatch[2].replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".") + "$";
+        return new RegExp(pattern, "i").test(String(row[col] ?? ""));
+      }
+      // Handle scalar subquery e.g. salary > (SELECT AVG(salary) FROM employees)
+      const subqMatch = c.match(/^([a-zA-Z0-9_.]+)\s*(>=|<=|!=|<>|>|<|=)\s*\((SELECT\s+.+)\)$/i);
+      if (subqMatch) {
+        const col = stripPrefix(subqMatch[1]);
+        const op = subqMatch[2];
+        const subRows = executeSqlQuery(subqMatch[3]);
+        const subVal = subRows.length ? Object.values(subRows[0])[0] : null;
+        const rv = Number(row[col]);
+        const sv = Number(subVal);
+        if (op === ">") return rv > sv;
+        if (op === "<") return rv < sv;
+        if (op === ">=") return rv >= sv;
+        if (op === "<=") return rv <= sv;
+        if (op === "=" ) return rv === sv;
+        if (op === "!=" || op === "<>") return rv !== sv;
+      }
+      // Handle standard comparison operators
+      const cmpMatch = c.match(/^([a-zA-Z0-9_.()]+)\s*(>=|<=|!=|<>|>|<|=)\s*(.+)$/);
+      if (cmpMatch) {
+        const rawCol = cmpMatch[1];
+        const col = stripPrefix(rawCol);
+        const op = cmpMatch[2];
+        const rawVal = cmpMatch[3].trim().replace(/^['"]|['"]$/g, "");
+        const rv = row[col] !== undefined ? row[col] : row[rawCol];
+        if (rv === null || rv === undefined) return false;
+        const numR = Number(rv);
+        const numV = Number(rawVal);
+        const bothNum = rawVal !== "" && !isNaN(numR) && !isNaN(numV);
+        if (op === ">") return bothNum ? numR > numV : String(rv) > rawVal;
+        if (op === "<") return bothNum ? numR < numV : String(rv) < rawVal;
+        if (op === ">=") return bothNum ? numR >= numV : String(rv) >= rawVal;
+        if (op === "<=") return bothNum ? numR <= numV : String(rv) <= rawVal;
+        if (op === "!=" || op === "<>") return bothNum ? numR !== numV : String(rv).toLowerCase() !== rawVal.toLowerCase();
+        return bothNum ? numR === numV : String(rv).toLowerCase() === rawVal.toLowerCase();
+      }
+      return true;
+    };
+
+    const computeAgg = (groupRows, expr) => {
+      const m = expr.match(/^(COUNT|SUM|AVG|MIN|MAX)\s*\(\s*([^)]+)\s*\)$/i);
+      if (!m) return null;
+      const fn = m[1].toUpperCase();
+      const arg = stripPrefix(m[2].trim());
+      if (fn === "COUNT") {
+        if (arg === "*") return groupRows.length;
+        return groupRows.filter(r => r[arg] !== null && r[arg] !== undefined).length;
+      }
+      const nums = groupRows.map(r => Number(r[arg])).filter(n => !isNaN(n));
+      if (!nums.length) return 0;
+      if (fn === "SUM") return Number(nums.reduce((a, b) => a + b, 0).toFixed(2));
+      if (fn === "AVG") return Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2));
+      if (fn === "MIN") return Math.min(...nums);
+      if (fn === "MAX") return Math.max(...nums);
+      return 0;
+    };
 
     try {
-      // Determine target primary table from FROM clause
-      const fromMatch = query.match(/FROM\s+([a-zA-Z0-9_]+)/i);
+      const fromMatch = cleaned.match(/FROM\s+([a-zA-Z0-9_]+)(?:\s+(?:AS\s+)?([a-zA-Z0-9_]+))?/i);
       const tableName = fromMatch ? fromMatch[1].toLowerCase() : "employees";
       let rows = (SAMPLE_DB[tableName] || SAMPLE_DB.employees).map(r => ({ ...r }));
 
-      // Handle simple INNER JOIN if present
-      const joinMatch = query.match(/JOIN\s+([a-zA-Z0-9_]+)\s+(?:[a-zA-Z0-9_]+\s+)?ON\s+([a-zA-Z0-9_.]+)\s*=\s*([a-zA-Z0-9_.]+)/i);
+      // Handle INNER JOIN / LEFT JOIN
+      const joinMatch = cleaned.match(/(LEFT\s+)?(?:INNER\s+)?JOIN\s+([a-zA-Z0-9_]+)(?:\s+(?:AS\s+)?([a-zA-Z0-9_]+))?\s+ON\s+([a-zA-Z0-9_.]+)\s*=\s*([a-zA-Z0-9_.]+)/i);
       if (joinMatch) {
-        const joinTable = joinMatch[1].toLowerCase();
+        const isLeft = Boolean(joinMatch[1]);
+        const joinTable = joinMatch[2].toLowerCase();
         const rightRows = SAMPLE_DB[joinTable] || [];
+        const leftKey = stripPrefix(joinMatch[4]);
+        const rightKey = stripPrefix(joinMatch[5]);
         const joined = [];
         rows.forEach(l => {
-          const matched = rightRows.find(r => r.id === l.department_id || r.id === l.customer_id);
+          const matched = rightRows.find(r =>
+            (l[leftKey] !== undefined && r[rightKey] !== undefined && l[leftKey] === r[rightKey]) ||
+            (l[rightKey] !== undefined && r[leftKey] !== undefined && l[rightKey] === r[leftKey])
+          );
           if (matched) {
-            joined.push({ ...l, department: matched.name, location: matched.location, customer_name: matched.name, country: matched.country });
+            const extra = {};
+            if (joinTable === "departments") {
+              extra.department = matched.name;
+              extra.department_name = matched.name;
+              extra.location = matched.location;
+            } else if (joinTable === "customers") {
+              extra.customer_name = matched.name;
+              extra.country = matched.country;
+              extra.email = matched.email;
+            } else if (joinTable === "employees") {
+              extra.manager_name = matched.name;
+            }
+            joined.push({ ...matched, ...l, ...extra });
+          } else if (isLeft) {
+            joined.push({ ...l, department: null, department_name: null, location: null, customer_name: null, manager_name: null });
           }
         });
-        if (joined.length) rows = joined;
+        rows = joined;
       }
 
-      // Handle simple WHERE filter
-      const whereMatch = query.match(/WHERE\s+([^;]+?)(?:\s+GROUP\s+BY|\s+ORDER\s+BY|\s+LIMIT|$)/i);
+      // Handle WHERE
+      const whereMatch = cleaned.match(/WHERE\s+(.+?)(?:\s+GROUP\s+BY|\s+HAVING|\s+ORDER\s+BY|\s+LIMIT|$)/i);
       if (whereMatch) {
-        const condition = whereMatch[1].trim();
-        if (condition.includes(">")) {
-          const [col, val] = condition.split(">").map(s => s.trim().replace(/^[a-zA-Z0-9_.]+\./, ""));
-          const numVal = Number(val);
-          if (!isNaN(numVal)) rows = rows.filter(r => Number(r[col]) > numVal);
-        } else if (condition.includes("=")) {
-          const [col, val] = condition.split("=").map(s => s.trim().replace(/['"]/g, "").replace(/^[a-zA-Z0-9_.]+\./, ""));
-          rows = rows.filter(r => String(r[col]).toLowerCase() === val.toLowerCase());
+        rows = rows.filter(r => evalCondition(r, whereMatch[1]));
+      }
+
+      // Parse SELECT list
+      const selectMatch = cleaned.match(/^SELECT\s+(DISTINCT\s+)?(.+?)\s+FROM\s+/i);
+      const isDistinct = Boolean(selectMatch && selectMatch[1]);
+      const selectRaw = selectMatch ? selectMatch[2].trim() : "*";
+      const selectCols = selectRaw === "*" ? ["*"] : selectRaw.split(",").map(s => s.trim());
+
+      const hasAgg = selectCols.some(c => /\b(COUNT|SUM|AVG|MIN|MAX)\s*\(/i.test(c));
+      const groupMatch = cleaned.match(/GROUP\s+BY\s+([a-zA-Z0-9_.,\s]+?)(?:\s+HAVING|\s+ORDER\s+BY|\s+LIMIT|$)/i);
+
+      if (groupMatch || hasAgg) {
+        const groupCols = groupMatch ? groupMatch[1].split(",").map(c => stripPrefix(c)) : [];
+        const groups = new Map();
+        rows.forEach(r => {
+          const key = groupCols.length ? groupCols.map(gc => r[gc] ?? "NULL").join("||") : "__ALL__";
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(r);
+        });
+
+        let aggRows = [];
+        groups.forEach(grpRows => {
+          const outRow = {};
+          groupCols.forEach(gc => { outRow[gc] = grpRows[0][gc]; });
+          selectCols.forEach(colExpr => {
+            const aliasMatch = colExpr.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_]+)$/i);
+            const expr = aliasMatch ? aliasMatch[1].trim() : colExpr;
+            const outKey = aliasMatch ? aliasMatch[2].trim() : stripPrefix(expr);
+            if (/\b(COUNT|SUM|AVG|MIN|MAX)\s*\(/i.test(expr)) {
+              outRow[outKey] = computeAgg(grpRows, expr);
+              outRow[expr] = outRow[outKey];
+            } else {
+              const k = stripPrefix(expr);
+              outRow[outKey] = grpRows[0][k];
+            }
+          });
+          aggRows.push(outRow);
+        });
+
+        // Clean internal duplicate keys if alias was used
+        aggRows = aggRows.map(r => {
+          const clean = {};
+          selectCols.forEach(colExpr => {
+            const aliasMatch = colExpr.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_]+)$/i);
+            const outKey = aliasMatch ? aliasMatch[2].trim() : stripPrefix(colExpr);
+            clean[outKey] = r[outKey];
+          });
+          return clean;
+        });
+
+        // Handle HAVING
+        const havingMatch = cleaned.match(/HAVING\s+(.+?)(?:\s+ORDER\s+BY|\s+LIMIT|$)/i);
+        if (havingMatch) {
+          aggRows = aggRows.filter(r => evalCondition(r, havingMatch[1]));
         }
+        rows = aggRows;
+      } else if (selectCols[0] !== "*") {
+        rows = rows.map(r => {
+          const projected = {};
+          selectCols.forEach(colExpr => {
+            const aliasMatch = colExpr.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_]+)$/i);
+            const expr = aliasMatch ? aliasMatch[1].trim() : colExpr;
+            const outKey = aliasMatch ? aliasMatch[2].trim() : stripPrefix(expr);
+            const k = stripPrefix(expr);
+            projected[outKey] = r[k] !== undefined ? r[k] : null;
+          });
+          return projected;
+        });
+      }
+
+      if (isDistinct) {
+        const seen = new Set();
+        rows = rows.filter(r => {
+          const sig = JSON.stringify(r);
+          if (seen.has(sig)) return false;
+          seen.add(sig);
+          return true;
+        });
       }
 
       // Handle ORDER BY
-      const orderMatch = query.match(/ORDER\s+BY\s+([a-zA-Z0-9_.]+)(?:\s+(ASC|DESC))?/i);
+      const orderMatch = cleaned.match(/ORDER\s+BY\s+([a-zA-Z0-9_.()]+)(?:\s+(ASC|DESC))?/i);
       if (orderMatch) {
-        const orderCol = orderMatch[1].replace(/^[a-zA-Z0-9_.]+\./, "");
+        const orderCol = stripPrefix(orderMatch[1]);
         const desc = (orderMatch[2] || "").toUpperCase() === "DESC";
         rows.sort((a, b) => {
-          if (a[orderCol] < b[orderCol]) return desc ? 1 : -1;
-          if (a[orderCol] > b[orderCol]) return desc ? -1 : 1;
-          return 0;
+          const av = a[orderCol];
+          const bv = b[orderCol];
+          if (av === bv) return 0;
+          if (av === null || av === undefined) return 1;
+          if (bv === null || bv === undefined) return -1;
+          return av < bv ? (desc ? 1 : -1) : (desc ? -1 : 1);
         });
       }
 
       // Handle LIMIT
-      const limitMatch = query.match(/LIMIT\s+(\d+)/i);
+      const limitMatch = cleaned.match(/LIMIT\s+(\d+)/i);
       if (limitMatch) {
         rows = rows.slice(0, Number(limitMatch[1]));
       }
@@ -291,32 +789,97 @@
     }
   }
 
+  function getNestedVal(obj, path) {
+    return String(path).split(".").reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), obj);
+  }
+
   function matchMongoFilter(doc, filter) {
     if (!filter || Object.keys(filter).length === 0) return true;
     for (const [key, val] of Object.entries(filter)) {
-      if (typeof val === "object" && val !== null) {
-        if ("$gte" in val && !(doc[key] >= val.$gte)) return false;
-        if ("$gt" in val && !(doc[key] > val.$gt)) return false;
-        if ("$lte" in val && !(doc[key] <= val.$lte)) return false;
-        if ("$lt" in val && !(doc[key] < val.$lt)) return false;
-        if ("$in" in val && !val.$in.includes(doc[key])) return false;
-      } else if (doc[key] !== val) {
+      if (key === "$or" && Array.isArray(val)) {
+        if (!val.some(sub => matchMongoFilter(doc, sub))) return false;
+        continue;
+      }
+      if (key === "$and" && Array.isArray(val)) {
+        if (!val.every(sub => matchMongoFilter(doc, sub))) return false;
+        continue;
+      }
+      const docVal = getNestedVal(doc, key);
+      if (typeof val === "object" && val !== null && !(val instanceof RegExp)) {
+        if ("$gte" in val && !(docVal >= val.$gte)) return false;
+        if ("$gt" in val && !(docVal > val.$gt)) return false;
+        if ("$lte" in val && !(docVal <= val.$lte)) return false;
+        if ("$lt" in val && !(docVal < val.$lt)) return false;
+        if ("$ne" in val && docVal === val.$ne) return false;
+        if ("$in" in val) {
+          if (Array.isArray(docVal)) {
+            if (!docVal.some(el => val.$in.includes(el))) return false;
+          } else if (!val.$in.includes(docVal)) return false;
+        }
+        if ("$nin" in val) {
+          if (Array.isArray(docVal)) {
+            if (docVal.some(el => val.$nin.includes(el))) return false;
+          } else if (val.$nin.includes(docVal)) return false;
+        }
+        if ("$exists" in val) {
+          const exists = docVal !== undefined;
+          if (Boolean(val.$exists) !== exists) return false;
+        }
+        if ("$regex" in val) {
+          const re = val.$regex instanceof RegExp ? val.$regex : new RegExp(val.$regex, val.$options || "");
+          if (!re.test(String(docVal ?? ""))) return false;
+        }
+      } else if (val instanceof RegExp) {
+        if (!val.test(String(docVal ?? ""))) return false;
+      } else if (Array.isArray(docVal)) {
+        if (!docVal.includes(val)) return false;
+      } else if (docVal !== val) {
         return false;
       }
     }
     return true;
   }
 
+  function applyMongoProjection(doc, projection) {
+    if (!projection || Object.keys(projection).length === 0) return doc;
+    const entries = Object.entries(projection);
+    const hasIncludes = entries.some(([k, v]) => k !== "_id" && v === 1);
+    if (hasIncludes) {
+      const out = {};
+      if (projection._id !== 0 && doc._id !== undefined) out._id = doc._id;
+      entries.forEach(([k, v]) => {
+        if (v === 1) {
+          const val = getNestedVal(doc, k);
+          if (val !== undefined) out[k] = val;
+        }
+      });
+      return out;
+    }
+    const out = { ...doc };
+    entries.forEach(([k, v]) => {
+      if (v === 0) delete out[k];
+    });
+    return out;
+  }
+
   function createMongoCursor(docs, projection) {
-    let result = docs.map(d => ({ ...d }));
+    let result = docs.map(d => applyMongoProjection({ ...d }, projection));
     const cursor = {
       sort: (sortObj) => {
         const [field, dir] = Object.entries(sortObj)[0] || [];
-        if (field) result.sort((a, b) => (dir === -1 ? (b[field] > a[field] ? 1 : -1) : (a[field] > b[field] ? 1 : -1)));
+        if (field) {
+          result.sort((a, b) => {
+            const av = getNestedVal(a, field);
+            const bv = getNestedVal(b, field);
+            if (av === bv) return 0;
+            return dir === -1 ? (bv > av ? 1 : -1) : (av > bv ? 1 : -1);
+          });
+        }
         return cursor;
       },
       limit: (n) => { result = result.slice(0, n); return cursor; },
       skip: (n) => { result = result.slice(n); return cursor; },
+      count: () => result.length,
       toArray: () => result
     };
     return cursor;
@@ -327,22 +890,67 @@
     pipeline.forEach(stage => {
       if (stage.$match) {
         current = current.filter(d => matchMongoFilter(d, stage.$match));
-      } else if (stage.$group) {
-        const groups = {};
+      } else if (stage.$unwind) {
+        const path = (typeof stage.$unwind === "string" ? stage.$unwind : stage.$unwind.path || "").replace(/^\$/, "");
+        const unwound = [];
         current.forEach(d => {
-          const grpKey = stage.$group._id === null ? "all" : (d[stage.$group._id.replace("$", "")] || "unknown");
-          if (!groups[grpKey]) groups[grpKey] = { _id: grpKey, count: 0, total: 0 };
-          groups[grpKey].count++;
-          if (stage.$group.totalSpent || stage.$group.totalSales || stage.$group.totalAmount) {
-            groups[grpKey].total += (d.totalAmount || d.price || 0);
+          const arr = getNestedVal(d, path);
+          if (Array.isArray(arr)) {
+            arr.forEach(el => unwound.push({ ...d, [path]: el }));
           }
         });
-        current = Object.values(groups);
+        current = unwound;
+      } else if (stage.$group) {
+        const groups = {};
+        const idExpr = stage.$group._id;
+        current.forEach(d => {
+          const grpKey = idExpr === null ? null : (typeof idExpr === "string" && idExpr.startsWith("$") ? getNestedVal(d, idExpr.slice(1)) : idExpr);
+          const mapKey = String(grpKey);
+          if (!groups[mapKey]) groups[mapKey] = { _id: grpKey, _items: [] };
+          groups[mapKey]._items.push(d);
+        });
+        current = Object.values(groups).map(g => {
+          const out = { _id: g._id };
+          Object.entries(stage.$group).forEach(([field, expr]) => {
+            if (field === "_id") return;
+            if (typeof expr === "object" && expr !== null) {
+              if ("$sum" in expr) {
+                if (expr.$sum === 1) out[field] = g._items.length;
+                else {
+                  const f = String(expr.$sum).replace(/^\$/, "");
+                  out[field] = Number(g._items.reduce((s, x) => s + (Number(getNestedVal(x, f)) || 0), 0).toFixed(2));
+                }
+              } else if ("$avg" in expr) {
+                const f = String(expr.$avg).replace(/^\$/, "");
+                const vals = g._items.map(x => Number(getNestedVal(x, f))).filter(n => !isNaN(n));
+                out[field] = vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : 0;
+              } else if ("$min" in expr) {
+                const f = String(expr.$min).replace(/^\$/, "");
+                out[field] = Math.min(...g._items.map(x => Number(getNestedVal(x, f)) || 0));
+              } else if ("$max" in expr) {
+                const f = String(expr.$max).replace(/^\$/, "");
+                out[field] = Math.max(...g._items.map(x => Number(getNestedVal(x, f)) || 0));
+              }
+            }
+          });
+          return out;
+        });
+      } else if (stage.$project) {
+        current = current.map(d => applyMongoProjection(d, stage.$project));
       } else if (stage.$sort) {
         const [field, dir] = Object.entries(stage.$sort)[0] || [];
-        if (field) current.sort((a, b) => (dir === -1 ? 1 : -1));
+        if (field) {
+          current.sort((a, b) => {
+            const av = getNestedVal(a, field);
+            const bv = getNestedVal(b, field);
+            if (av === bv) return 0;
+            return dir === -1 ? (bv > av ? 1 : -1) : (av > bv ? 1 : -1);
+          });
+        }
       } else if (stage.$limit) {
         current = current.slice(0, stage.$limit);
+      } else if (stage.$skip) {
+        current = current.slice(stage.$skip);
       }
     });
     return current;
@@ -373,7 +981,7 @@
       let message = "";
       try {
         const testFn = eval(tc.test);
-        const res = testFn(executionOutput, state.currentCode);
+        const res = await testFn(executionOutput, state.currentCode, state.consoleLogs);
         passed = Boolean(res && res.passed);
         message = (res && res.message) || (passed ? "Passed" : "Assertion failed");
       } catch (err) {
@@ -473,8 +1081,66 @@
       editor.value = state.currentCode;
     }
 
+    renderSchemaViewer(q);
     renderNavigatorStrip();
     renderRightPanel([]);
+  }
+
+  function renderSchemaViewer(q) {
+    const container = byId("be-schema-viewer");
+    if (!container) return;
+
+    if (!q || (q.section !== "sql" && q.section !== "mongodb")) {
+      container.hidden = true;
+      container.innerHTML = "";
+      return;
+    }
+
+    container.hidden = false;
+    const isSql = q.section === "sql";
+    const dataset = isSql ? SAMPLE_DB : SAMPLE_MONGO;
+    const names = Object.keys(dataset);
+    const activeName = (state.activeSchemaTab && dataset[state.activeSchemaTab]) ? state.activeSchemaTab : names[0];
+
+    const renderBody = (name) => {
+      const rows = dataset[name] || [];
+      if (isSql) {
+        if (!rows.length) return `<div style="padding:10px;color:#94A3B8;font-size:12px;">Empty table</div>`;
+        const cols = Object.keys(rows[0]);
+        return `
+          <div class="be-schema-table-wrap">
+            <table class="be-schema-table">
+              <thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+              <tbody>${rows.map(r => `<tr>${cols.map(c => `<td>${r[c] === null || r[c] === undefined ? "NULL" : r[c]}</td>`).join("")}</tr>`).join("")}</tbody>
+            </table>
+          </div>
+        `;
+      }
+      return `
+        <div class="be-schema-table-wrap">
+          <pre class="be-schema-json">${JSON.stringify(rows, null, 2)}</pre>
+        </div>
+      `;
+    };
+
+    container.innerHTML = `
+      <div class="be-schema-header">
+        <h4>${isSql ? "📊 SQL Sample Tables" : "🍃 MongoDB Sample Collections"}</h4>
+      </div>
+      <div class="be-schema-tabs">
+        ${names.map(n => `<button type="button" class="be-schema-tab ${n === activeName ? "active" : ""}" data-schema="${n}">${n} (${dataset[n].length})</button>`).join("")}
+      </div>
+      <div id="be-schema-body">${renderBody(activeName)}</div>
+    `;
+
+    container.querySelectorAll(".be-schema-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeSchemaTab = btn.dataset.schema;
+        container.querySelectorAll(".be-schema-tab").forEach(b => b.classList.toggle("active", b === btn));
+        const bodyEl = byId("be-schema-body");
+        if (bodyEl) bodyEl.innerHTML = renderBody(state.activeSchemaTab);
+      });
+    });
   }
 
   function renderRightPanel(testResults = []) {

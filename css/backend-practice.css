@@ -668,3 +668,97 @@ body.backend-practice-page {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
+
+/* Database Tables & MongoDB Collections Reference Viewer (Left Panel) */
+.be-schema-viewer {
+  margin-top: 18px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--be-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.be-schema-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.be-schema-header h4 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #38BDF8;
+}
+
+.be-schema-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.be-schema-tab {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--be-border);
+  color: #CBD5E1;
+  font-size: 11px;
+  font-family: monospace;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.be-schema-tab.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: #38BDF8;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.be-schema-table-wrap {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: #0B0F19;
+}
+
+.be-schema-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-family: monospace;
+}
+
+.be-schema-table th,
+.be-schema-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.be-schema-table th {
+  position: sticky;
+  top: 0;
+  background: #131B2E;
+  color: #93C5FD;
+  font-weight: 600;
+}
+
+.be-schema-table td {
+  color: #E2E8F0;
+}
+
+.be-schema-json {
+  margin: 0;
+  padding: 10px;
+  font-size: 11px;
+  line-height: 1.45;
+  font-family: monospace;
+  color: #E2E8F0;
+  white-space: pre;
+}
