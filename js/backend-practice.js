@@ -523,10 +523,15 @@
       // Resolve user-created files (e.g. require('./math') or require('./utils/helper.js'))
       if (allFiles && (mod.startsWith("./") || mod.startsWith("../") || mod.startsWith("/"))) {
         const clean = mod.replace(/^\.\//, "").replace(/^\//, "");
-        const candidates = [clean, clean + ".js", clean + "/index.js"];
+        const candidates = [clean, clean + ".js", clean + ".json", clean + "/index.js"];
         const matchedName = candidates.find(c => Object.prototype.hasOwnProperty.call(allFiles, c));
         if (matchedName) {
           if (moduleCache[matchedName]) return moduleCache[matchedName].exports;
+          if (matchedName.endsWith(".json")) {
+            const parsed = JSON.parse(allFiles[matchedName] || "{}");
+            moduleCache[matchedName] = { exports: parsed };
+            return parsed;
+          }
           const subMod = { exports: {} };
           moduleCache[matchedName] = subMod;
           const subCode = transpileBasicESM(allFiles[matchedName]);
@@ -1891,7 +1896,7 @@
           return;
         }
         state.files[state.activeFile] = editor.value;
-        state.files[name] = name.endsWith(".js") ? `// ${name}\n` : "";
+        state.files[name] = name.endsWith(".js") ? `// ${name}\n` : (name.endsWith(".json") ? "{\n  \n}\n" : "");
         state.activeFile = name;
         state.currentCode = state.files[name];
         editor.value = state.currentCode;
