@@ -176,12 +176,21 @@
 
     // In-memory Virtual File System for fs / fs/promises
     const vfs = {
-      "./test.txt": "Hello from Node.js virtual file!",
       "test.txt": "Hello from Node.js virtual file!",
+      "./test.txt": "Hello from Node.js virtual file!",
+      "contacts.txt": "Alice: +1-555-0101\nBob: +1-555-0102\n",
       "./contacts.txt": "Alice: +1-555-0101\nBob: +1-555-0102\n",
+      "sample.txt": "Stream chunk 1 | Stream chunk 2 | Stream chunk 3",
       "./sample.txt": "Stream chunk 1 | Stream chunk 2 | Stream chunk 3"
     };
     const normPath = (p) => String(p || "").replace(/^\.\//, "");
+    if (allFiles && typeof allFiles === "object") {
+      Object.entries(allFiles).forEach(([fname, fcontent]) => {
+        const k = normPath(fname);
+        vfs[k] = String(fcontent || "");
+        vfs["./" + k] = String(fcontent || "");
+      });
+    }
 
     const mockFs = {
       writeFileSync: (p, data) => { vfs[normPath(p)] = String(data); vfs["./" + normPath(p)] = String(data); },
@@ -1871,17 +1880,18 @@
       addFileBtn.addEventListener("click", () => {
         const q = currentQuestion();
         if (!q || q.section !== "node") return;
-        let name = window.prompt("Enter new file name (e.g. math.js or utils/helper.js):", "math.js");
+        let name = window.prompt("Enter new file name (e.g. math.js, notes.txt, data.json):", "notes.txt");
         if (!name) return;
         name = name.trim().replace(/^\.\//, "").replace(/^\//, "");
         if (!name) return;
-        if (!name.endsWith(".js")) name += ".js";
+        const baseName = name.split("/").pop();
+        if (!baseName.includes(".")) name += ".js";
         if (state.files[name] !== undefined) {
           showToast(`File '${name}' already exists.`, "error");
           return;
         }
         state.files[state.activeFile] = editor.value;
-        state.files[name] = `// ${name}\n`;
+        state.files[name] = name.endsWith(".js") ? `// ${name}\n` : "";
         state.activeFile = name;
         state.currentCode = state.files[name];
         editor.value = state.currentCode;
