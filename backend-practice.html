@@ -112,14 +112,16 @@
       <div id="be-schema-viewer" class="be-schema-viewer" hidden></div>
     </section>
 
-    <!-- Resizer Divider -->
-    <div class="be-resizer" role="separator" aria-orientation="vertical"></div>
+    <!-- Resizer Divider (Left) -->
+    <div id="be-resizer-left" class="be-resizer" role="separator" aria-orientation="vertical" title="Drag to resize or double-click to collapse Question panel"></div>
 
     <!-- Panel 2: Code & Query Editor -->
     <section class="be-panel be-panel-editor" id="be-panel-editor" aria-label="Code and Query Editor">
       <div class="be-editor-header">
         <div class="be-editor-tabs">
+          <button id="be-toggle-problem" class="be-panel-toggle-btn" type="button" title="Collapse or expand Question panel">◧ Question</button>
           <button class="be-tab-btn active" type="button">Workspace</button>
+          <button id="be-toggle-preview" class="be-panel-toggle-btn" type="button" title="Collapse or expand Output panel">◨ Output</button>
         </div>
         <div class="be-editor-actions">
           <button id="be-btn-reset" class="be-action-btn be-btn-reset" type="button" title="Reset code to original template">
@@ -144,8 +146,8 @@
       </div>
     </section>
 
-    <!-- Resizer Divider -->
-    <div class="be-resizer" role="separator" aria-orientation="vertical"></div>
+    <!-- Resizer Divider (Right) -->
+    <div id="be-resizer-right" class="be-resizer" role="separator" aria-orientation="vertical" title="Drag to resize or double-click to collapse Output panel"></div>
 
     <!-- Panel 3: Live Output, Data Tables & Automated Tests -->
     <section class="be-panel be-panel-preview" id="be-panel-preview" aria-label="Results and Test Suite">

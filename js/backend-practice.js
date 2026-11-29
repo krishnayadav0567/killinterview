@@ -477,7 +477,7 @@
     const moduleObj = { exports: {} };
     try {
       const fn = new Function("require", "module", "exports", "console", "Buffer", "process", userCode);
-      fn(mockRequire, moduleObj, moduleObj.exports, { log: logCapture, error: errorCapture }, mockBuffer, mockProcess);
+      fn(mockRequire, moduleObj, moduleObj.exports, { log: logCapture, info: logCapture, warn: logCapture, error: errorCapture }, mockBuffer, mockProcess);
       return { success: true, exported: moduleObj.exports };
     } catch (err) {
       errorCapture("Execution Error: " + err.message);
@@ -1199,7 +1199,17 @@
           <pre class="be-json-viewer">${JSON.stringify(docs, null, 2)}</pre>
         `;
       } else {
+        const logs = state.consoleLogs || [];
+        const logsHtml = logs.length
+          ? `<div style="font-size: 12px; color: #94A3B8; margin-bottom: 6px;">Console Output:</div>
+             <div class="be-console-log" style="margin-bottom: 14px;">${logs.map(l => `
+               <div class="be-log-entry ${l.type === "error" ? "be-log-error" : ""}">
+                 ${l.type === "error" ? "✖ " : "› "} ${l.message}
+               </div>
+             `).join("")}</div>`
+          : "";
         body.innerHTML = `
+          ${logsHtml}
           <div style="font-size: 12px; color: #94A3B8; margin-bottom: 8px;">Exported Output:</div>
           <pre class="be-json-viewer">${JSON.stringify(state.lastExecutionResult || "// Click Run to execute Node.js logic", null, 2)}</pre>
         `;
@@ -1222,8 +1232,103 @@
     }, 3500);
   }
 
+  function ensurePreviewOpen() {
+    const preview = byId("be-panel-preview");
+    if (!preview) return;
+    if (preview.classList.contains("is-collapsed") || preview.offsetWidth < 40) {
+      preview.classList.remove("is-collapsed");
+      preview.style.width = (state.lastPreviewWidth || 420) + "px";
+    }
+  }
+
+  function togglePanelCollapse(panelId, defaultWidth, stateKey) {
+    const panel = byId(panelId);
+    if (!panel) return;
+    const isCollapsed = panel.classList.contains("is-collapsed") || panel.offsetWidth < 40;
+    if (isCollapsed) {
+      panel.classList.remove("is-collapsed");
+      panel.style.width = (state[stateKey] || defaultWidth) + "px";
+    } else {
+      if (panel.offsetWidth >= 80) state[stateKey] = panel.offsetWidth;
+      panel.classList.add("is-collapsed");
+      panel.style.width = "0px";
+    }
+  }
+
+  function initPanelResizers() {
+    const workspace = byId("be-workspace-root");
+    const problemPanel = byId("be-panel-problem");
+    const previewPanel = byId("be-panel-preview");
+    const leftResizer = byId("be-resizer-left");
+    const rightResizer = byId("be-resizer-right");
+
+    const bindDrag = (resizer, side) => {
+      if (!resizer || !workspace) return;
+      resizer.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        resizer.classList.add("dragging");
+        document.body.style.cursor = "col-resize";
+
+        const onMove = (ev) => {
+          const rect = workspace.getBoundingClientRect();
+          if (side === "left" && problemPanel) {
+            let newW = ev.clientX - rect.left;
+            if (newW < 45) {
+              problemPanel.classList.add("is-collapsed");
+              problemPanel.style.width = "0px";
+            } else {
+              newW = Math.min(newW, rect.width - 140);
+              problemPanel.classList.remove("is-collapsed");
+              problemPanel.style.width = newW + "px";
+              state.lastProblemWidth = newW;
+            }
+          } else if (side === "right" && previewPanel) {
+            let newW = rect.right - ev.clientX;
+            if (newW < 45) {
+              previewPanel.classList.add("is-collapsed");
+              previewPanel.style.width = "0px";
+            } else {
+              newW = Math.min(newW, rect.width - 140);
+              previewPanel.classList.remove("is-collapsed");
+              previewPanel.style.width = newW + "px";
+              state.lastPreviewWidth = newW;
+            }
+          }
+        };
+
+        const onUp = () => {
+          resizer.classList.remove("dragging");
+          document.body.style.cursor = "";
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        };
+
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      resizer.addEventListener("dblclick", () => {
+        if (side === "left") togglePanelCollapse("be-panel-problem", 460, "lastProblemWidth");
+        else togglePanelCollapse("be-panel-preview", 420, "lastPreviewWidth");
+      });
+    };
+
+    bindDrag(leftResizer, "left");
+    bindDrag(rightResizer, "right");
+
+    const toggleProbBtn = byId("be-toggle-problem");
+    if (toggleProbBtn) {
+      toggleProbBtn.addEventListener("click", () => togglePanelCollapse("be-panel-problem", 460, "lastProblemWidth"));
+    }
+    const togglePrevBtn = byId("be-toggle-preview");
+    if (togglePrevBtn) {
+      togglePrevBtn.addEventListener("click", () => togglePanelCollapse("be-panel-preview", 420, "lastPreviewWidth"));
+    }
+  }
+
   async function handleSubmit() {
     if (state.isSubmitting) return;
+    ensurePreviewOpen();
     state.isSubmitting = true;
     const submitBtn = byId("be-btn-submit");
     if (submitBtn) submitBtn.textContent = "Verifying...";
@@ -1335,6 +1440,7 @@
     const runBtn = byId("be-btn-run");
     if (runBtn) {
       runBtn.addEventListener("click", async () => {
+        ensurePreviewOpen();
         state.activeRightTab = "results";
         document.querySelectorAll(".be-prev-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "results"));
         await runAutomatedTests();
@@ -1368,6 +1474,7 @@
       });
     }
 
+    initPanelResizers();
     loadCurrentQuestion();
     updateStatsBadge();
   }

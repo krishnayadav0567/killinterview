@@ -263,29 +263,39 @@ body.backend-practice-page {
 }
 
 .be-panel-problem {
-  width: 380px;
-  min-width: 280px;
-  max-width: 500px;
+  width: 460px;
+  min-width: 0;
+  max-width: none;
+  flex-shrink: 0;
   background: #0D1424;
   border-right: 1px solid var(--be-border);
-  padding: 20px;
+  padding: 22px;
   overflow-y: auto;
 }
 
 .be-panel-editor {
   flex: 1;
-  min-width: 340px;
+  min-width: 0;
   background: #090E1A;
   border-right: 1px solid var(--be-border);
 }
 
 .be-panel-preview {
-  width: 440px;
-  min-width: 320px;
-  max-width: 600px;
+  width: 420px;
+  min-width: 0;
+  max-width: none;
+  flex-shrink: 0;
   background: #0D1424;
   display: flex;
   flex-direction: column;
+}
+
+.be-panel.is-collapsed {
+  width: 0 !important;
+  flex: 0 0 0 !important;
+  padding: 0 !important;
+  border-width: 0 !important;
+  overflow: hidden !important;
 }
 
 /* Problem Details */
@@ -318,15 +328,15 @@ body.backend-practice-page {
 }
 
 .be-problem-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   margin: 0 0 12px 0;
   color: #FFFFFF;
 }
 
 .be-problem-prompt {
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.65;
   color: var(--be-text-muted);
   margin-bottom: 20px;
 }
@@ -631,14 +641,33 @@ body.backend-practice-page {
 
 /* Resizer handle */
 .be-resizer {
-  width: 5px;
+  width: 6px;
+  flex-shrink: 0;
   background: var(--be-border);
   cursor: col-resize;
   transition: background 0.15s ease;
+  user-select: none;
 }
 
-.be-resizer:hover {
+.be-resizer:hover,
+.be-resizer.dragging {
   background: var(--be-primary);
+}
+
+.be-panel-toggle-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--be-border);
+  color: #CBD5E1;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.be-panel-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
 }
 
 /* Toast notifications */
