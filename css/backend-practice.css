@@ -745,6 +745,36 @@ body.backend-practice-page {
   to { transform: translateY(0); opacity: 1; }
 }
 
+.be-console-obj {
+  display: inline-block;
+  vertical-align: top;
+  margin: 2px 0;
+}
+
+.be-console-obj summary {
+  cursor: pointer;
+  color: #7DD3FC;
+  font-family: monospace;
+  font-size: 12px;
+  user-select: none;
+}
+
+.be-console-obj summary:hover {
+  text-decoration: underline;
+}
+
+.be-console-obj pre {
+  margin: 6px 0 4px 12px;
+  padding: 8px 10px;
+  background: #060913;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  color: #E2E8F0;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
 /* Database Tables & MongoDB Collections Reference Viewer (Left Panel) */
 .be-schema-viewer {
   margin-top: 18px;

@@ -123,16 +123,45 @@
   // ---------------------------------------------------------------------------
 
   // 1. In-browser Node.js execution sandbox
+  function safeSerializeConsoleArg(val) {
+    if (val === undefined) return { kind: "primitive", text: "undefined" };
+    if (val === null) return { kind: "primitive", text: "null" };
+    if (typeof val === "function") return { kind: "primitive", text: `[Function: ${val.name || "anonymous"}]` };
+    if (val instanceof Error) {
+      return { kind: "object", preview: `${val.name}: ${val.message}`, value: { name: val.name, message: val.message, stack: val.stack } };
+    }
+    if (typeof val === "object") {
+      try {
+        const seen = new WeakSet();
+        const cloned = JSON.parse(JSON.stringify(val, (k, v) => {
+          if (typeof v === "function") return `[Function: ${v.name || "anonymous"}]`;
+          if (v === undefined) return "undefined";
+          if (typeof v === "object" && v !== null) {
+            if (seen.has(v)) return "[Circular]";
+            seen.add(v);
+          }
+          return v;
+        }));
+        const preview = Array.isArray(cloned)
+          ? `Array(${cloned.length}) ${JSON.stringify(cloned).slice(0, 70)}${JSON.stringify(cloned).length > 70 ? "..." : ""}`
+          : `${JSON.stringify(cloned).slice(0, 80)}${JSON.stringify(cloned).length > 80 ? "..." : ""}`;
+        return { kind: "object", preview, value: cloned };
+      } catch (e) {
+        return { kind: "primitive", text: String(val) };
+      }
+    }
+    return { kind: "primitive", text: String(val) };
+  }
+
   async function executeNodeCode(userCode) {
     state.consoleLogs = [];
-    const logCapture = (...args) => {
-      const msg = args.map(a => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ");
-      state.consoleLogs.push({ type: "log", message: msg });
+    const captureEntry = (type, args) => {
+      const items = args.map(safeSerializeConsoleArg);
+      const msg = items.map(it => (it.kind === "object" ? JSON.stringify(it.value) : it.text)).join(" ");
+      state.consoleLogs.push({ type, message: msg, items });
     };
-    const errorCapture = (...args) => {
-      const msg = args.map(a => (typeof a === "object" ? JSON.stringify(a) : String(a))).join(" ");
-      state.consoleLogs.push({ type: "error", message: msg });
-    };
+    const logCapture = (...args) => captureEntry("log", args);
+    const errorCapture = (...args) => captureEntry("error", args);
 
     // In-memory Virtual File System for fs / fs/promises
     const vfs = {
@@ -1195,6 +1224,29 @@
     });
   }
 
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function renderConsoleEntry(entry) {
+    const prefix = entry.type === "error" ? "✖ " : "› ";
+    const items = Array.isArray(entry.items) && entry.items.length
+      ? entry.items
+      : [{ kind: "primitive", text: entry.message }];
+
+    const content = items.map(it => {
+      if (it.kind === "object") {
+        return `<details class="be-console-obj"><summary>${escapeHtml(it.preview)}</summary><pre>${escapeHtml(JSON.stringify(it.value, null, 2))}</pre></details>`;
+      }
+      return `<span>${escapeHtml(it.text)}</span>`;
+    }).join(" ");
+
+    return `<div class="be-log-entry ${entry.type === "error" ? "be-log-error" : ""}">${prefix}${content}</div>`;
+  }
+
   function renderRightPanel(testResults = []) {
     const body = byId("be-prev-body");
     if (!body) return;
@@ -1224,11 +1276,7 @@
         body.innerHTML = `<div style="color: var(--be-text-muted); font-size: 13px; font-family: monospace;">// No console output recorded.</div>`;
         return;
       }
-      body.innerHTML = `<div class="be-console-log">${logs.map(l => `
-        <div class="be-log-entry ${l.type === "error" ? "be-log-error" : ""}">
-          ${l.type === "error" ? "✖ " : "› "} ${l.message}
-        </div>
-      `).join("")}</div>`;
+      body.innerHTML = `<div class="be-console-log">${logs.map(renderConsoleEntry).join("")}</div>`;
     } else { // "results" tab
       const errLogs = (state.consoleLogs || []).filter(l => l.type === "error");
       const errHtml = errLogs.length
@@ -1262,9 +1310,7 @@
         const logs = (state.consoleLogs || []).filter(l => l.type !== "error");
         const logsHtml = logs.length
           ? `<div style="font-size: 12px; color: #94A3B8; margin-bottom: 6px;">Console Output:</div>
-             <div class="be-console-log" style="margin-bottom: 14px;">${logs.map(l => `
-               <div class="be-log-entry">› ${l.message}</div>
-             `).join("")}</div>`
+             <div class="be-console-log" style="margin-bottom: 14px;">${logs.map(renderConsoleEntry).join("")}</div>`
           : "";
         body.innerHTML = `
           ${errHtml}
