@@ -480,8 +480,9 @@
       fn(mockRequire, moduleObj, moduleObj.exports, { log: logCapture, info: logCapture, warn: logCapture, error: errorCapture }, mockBuffer, mockProcess);
       return { success: true, exported: moduleObj.exports };
     } catch (err) {
-      errorCapture("Execution Error: " + err.message);
-      return { success: false, error: err.message };
+      const fullErr = `${err.name || "Error"}: ${err.message}${err.stack ? "\n" + err.stack : ""}`;
+      errorCapture(fullErr);
+      return { success: false, error: fullErr };
     }
   }
 
@@ -743,7 +744,8 @@
 
       return rows;
     } catch (err) {
-      state.consoleLogs.push({ type: "error", message: "SQL Parser Error: " + err.message });
+      const fullErr = `SQL ${err.name || "Error"}: ${err.message}${err.stack ? "\n" + err.stack : ""}`;
+      state.consoleLogs.push({ type: "error", message: fullErr });
       return [];
     }
   }
@@ -784,7 +786,8 @@
       if (res && typeof res.toArray === "function") return res.toArray();
       return Array.isArray(res) ? res : [res];
     } catch (err) {
-      state.consoleLogs.push({ type: "error", message: "Mongo Query Error: " + err.message });
+      const fullErr = `Mongo ${err.name || "Error"}: ${err.message}${err.stack ? "\n" + err.stack : ""}`;
+      state.consoleLogs.push({ type: "error", message: fullErr });
       return [];
     }
   }
@@ -1178,14 +1181,22 @@
         </div>
       `).join("")}</div>`;
     } else { // "results" tab
+      const errLogs = (state.consoleLogs || []).filter(l => l.type === "error");
+      const errHtml = errLogs.length
+        ? `<div style="background: rgba(239,68,68,0.12); border: 1px solid #EF4444; border-radius: 6px; padding: 12px; margin-bottom: 12px;">
+             <div style="font-size: 12px; font-weight: 700; color: #FCA5A5; margin-bottom: 6px;">✖ Full Error Details</div>
+             <pre style="margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; font-family: monospace; color: #FECACA;">${errLogs.map(e => e.message).join("\n\n")}</pre>
+           </div>`
+        : "";
+
       if (q && q.section === "sql") {
         const rows = state.lastExecutionResult || [];
         if (!Array.isArray(rows) || !rows.length) {
-          body.innerHTML = `<div style="color: var(--be-text-muted); padding: 20px; font-family: monospace;">No SQL rows returned yet. Click <strong>Run Query</strong> to execute against sample tables.</div>`;
+          body.innerHTML = errHtml + `<div style="color: var(--be-text-muted); padding: 20px; font-family: monospace;">No SQL rows returned yet. Click <strong>Run</strong> to execute against sample tables.</div>`;
           return;
         }
         const cols = Object.keys(rows[0]);
-        body.innerHTML = `
+        body.innerHTML = errHtml + `
           <div style="font-size: 12px; color: #94A3B8; margin-bottom: 8px;">Returned ${rows.length} rows:</div>
           <table class="be-table-viewer">
             <thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead>
@@ -1194,21 +1205,20 @@
         `;
       } else if (q && q.section === "mongodb") {
         const docs = state.lastExecutionResult || [];
-        body.innerHTML = `
+        body.innerHTML = errHtml + `
           <div style="font-size: 12px; color: #94A3B8; margin-bottom: 8px;">Output Documents (${Array.isArray(docs) ? docs.length : 1}):</div>
           <pre class="be-json-viewer">${JSON.stringify(docs, null, 2)}</pre>
         `;
       } else {
-        const logs = state.consoleLogs || [];
+        const logs = (state.consoleLogs || []).filter(l => l.type !== "error");
         const logsHtml = logs.length
           ? `<div style="font-size: 12px; color: #94A3B8; margin-bottom: 6px;">Console Output:</div>
              <div class="be-console-log" style="margin-bottom: 14px;">${logs.map(l => `
-               <div class="be-log-entry ${l.type === "error" ? "be-log-error" : ""}">
-                 ${l.type === "error" ? "✖ " : "› "} ${l.message}
-               </div>
+               <div class="be-log-entry">› ${l.message}</div>
              `).join("")}</div>`
           : "";
         body.innerHTML = `
+          ${errHtml}
           ${logsHtml}
           <div style="font-size: 12px; color: #94A3B8; margin-bottom: 8px;">Exported Output:</div>
           <pre class="be-json-viewer">${JSON.stringify(state.lastExecutionResult || "// Click Run to execute Node.js logic", null, 2)}</pre>
@@ -1410,12 +1420,12 @@
       });
     }
 
-    // Bind editor typing with auto-save draft
+    // Bind editor typing with auto-save draft & keyboard shortcuts
     const editor = byId("be-code-editor");
     if (editor) {
       let draftTimer = null;
-      editor.addEventListener("input", (e) => {
-        state.currentCode = e.target.value;
+      const syncCode = () => {
+        state.currentCode = editor.value;
         clearTimeout(draftTimer);
         draftTimer = setTimeout(() => {
           const q = currentQuestion();
@@ -1423,6 +1433,112 @@
             window.DIMBackendStorage.saveDraft(q.id, { code: state.currentCode });
           }
         }, 300);
+      };
+      editor.addEventListener("input", syncCode);
+
+      editor.addEventListener("keydown", async (e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        const key = e.key.toLowerCase();
+
+        // Tab -> insert 2 spaces
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          editor.setRangeText("  ", start, end, "end");
+          syncCode();
+          return;
+        }
+
+        // Ctrl/Cmd + Enter -> Run
+        if (mod && e.key === "Enter") {
+          e.preventDefault();
+          ensurePreviewOpen();
+          await runAutomatedTests();
+          return;
+        }
+
+        // Ctrl/Cmd + / -> Toggle line comment
+        if (mod && e.key === "/") {
+          e.preventDefault();
+          const q = currentQuestion();
+          const prefix = q && q.section === "sql" ? "-- " : "// ";
+          const val = editor.value;
+          const s = editor.selectionStart;
+          const lineStart = val.lastIndexOf("\n", s - 1) + 1;
+          const lineEndIdx = val.indexOf("\n", editor.selectionEnd);
+          const lineEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+          const block = val.slice(lineStart, lineEnd);
+          const lines = block.split("\n");
+          const allCommented = lines.every(l => l.startsWith(prefix));
+          const updated = lines.map(l => (allCommented ? l.slice(prefix.length) : prefix + l)).join("\n");
+          editor.setRangeText(updated, lineStart, lineEnd, "select");
+          syncCode();
+          return;
+        }
+
+        // Ctrl+A on Mac (or non-meta) -> Select all
+        if (e.ctrlKey && !e.metaKey && key === "a") {
+          e.preventDefault();
+          editor.select();
+          return;
+        }
+
+        // Ctrl/Cmd + C -> Copy selection (or current line if empty)
+        if (mod && key === "c") {
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          if (start === end || (e.ctrlKey && !e.metaKey)) {
+            e.preventDefault();
+            const val = editor.value;
+            let text = val.slice(start, end);
+            if (!text) {
+              const ls = val.lastIndexOf("\n", start - 1) + 1;
+              const le = val.indexOf("\n", start);
+              text = val.slice(ls, le === -1 ? val.length : le + 1);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).catch(() => {});
+            }
+          }
+          return;
+        }
+
+        // Ctrl/Cmd + X -> Cut selection (or current line if empty)
+        if (mod && key === "x") {
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          if (start === end || (e.ctrlKey && !e.metaKey)) {
+            e.preventDefault();
+            const val = editor.value;
+            let cutStart = start;
+            let cutEnd = end;
+            if (cutStart === cutEnd) {
+              cutStart = val.lastIndexOf("\n", start - 1) + 1;
+              const le = val.indexOf("\n", start);
+              cutEnd = le === -1 ? val.length : le + 1;
+            }
+            const text = val.slice(cutStart, cutEnd);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).catch(() => {});
+            }
+            editor.setRangeText("", cutStart, cutEnd, "start");
+            syncCode();
+          }
+          return;
+        }
+
+        // Ctrl + V on Mac -> Paste from clipboard
+        if (e.ctrlKey && !e.metaKey && key === "v") {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            e.preventDefault();
+            try {
+              const clip = await navigator.clipboard.readText();
+              editor.setRangeText(clip, editor.selectionStart, editor.selectionEnd, "end");
+              syncCode();
+            } catch (err) {}
+          }
+        }
       });
     }
 
@@ -1441,8 +1557,6 @@
     if (runBtn) {
       runBtn.addEventListener("click", async () => {
         ensurePreviewOpen();
-        state.activeRightTab = "results";
-        document.querySelectorAll(".be-prev-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "results"));
         await runAutomatedTests();
       });
     }
