@@ -775,6 +775,67 @@ body.backend-practice-page {
   overflow-x: auto;
 }
 
+/* Multi-File Editor Tabs */
+.be-file-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 340px;
+  overflow-x: auto;
+}
+
+.be-file-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--be-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94A3B8;
+  font-size: 12px;
+  font-family: monospace;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.be-file-tab.active {
+  background: #1E293B;
+  border-color: var(--be-primary);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.be-file-close {
+  font-size: 13px;
+  line-height: 1;
+  color: #94A3B8;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.be-file-close:hover {
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.be-add-file-btn {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px dashed rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.08);
+  color: #7DD3FC;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.be-add-file-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
+  color: #FFFFFF;
+}
+
 /* Database Tables & MongoDB Collections Reference Viewer (Left Panel) */
 .be-schema-viewer {
   margin-top: 18px;

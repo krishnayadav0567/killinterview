@@ -9,6 +9,8 @@
     searchQuery: "",
     currentIndex: 0,
     currentCode: "",
+    files: {},
+    activeFile: "index.js",
     activeRightTab: "results",
     isSubmitting: false,
     consoleLogs: [],
@@ -153,7 +155,16 @@
     return { kind: "primitive", text: String(val) };
   }
 
-  async function executeNodeCode(userCode) {
+  function transpileBasicESM(code) {
+    return String(code || "")
+      .replace(/^\s*import\s+\{\s*([^}]+)\s*\}\s+from\s+['"]([^'"]+)['"];?/gm, "const { $1 } = require('$2');")
+      .replace(/^\s*import\s+([a-zA-Z0-9_$]+)\s+from\s+['"]([^'"]+)['"];?/gm, "const $1 = require('$2');")
+      .replace(/^\s*export\s+default\s+/gm, "module.exports = ")
+      .replace(/^\s*export\s+(?:async\s+)?function\s+([a-zA-Z0-9_$]+)/gm, "exports.$1 = function $1")
+      .replace(/^\s*export\s+(?:const|let|var)\s+([a-zA-Z0-9_$]+)\s*=/gm, "exports.$1 =");
+  }
+
+  async function executeNodeCode(userCode, allFiles = null) {
     state.consoleLogs = [];
     const captureEntry = (type, args) => {
       const items = args.map(safeSerializeConsoleArg);
@@ -499,13 +510,33 @@
         Readable: class { pipe(dest) { return dest; } },
         Writable: class { write() { return true; } end() {} }
       };
+
+      // Resolve user-created files (e.g. require('./math') or require('./utils/helper.js'))
+      if (allFiles && (mod.startsWith("./") || mod.startsWith("../") || mod.startsWith("/"))) {
+        const clean = mod.replace(/^\.\//, "").replace(/^\//, "");
+        const candidates = [clean, clean + ".js", clean + "/index.js"];
+        const matchedName = candidates.find(c => Object.prototype.hasOwnProperty.call(allFiles, c));
+        if (matchedName) {
+          if (moduleCache[matchedName]) return moduleCache[matchedName].exports;
+          const subMod = { exports: {} };
+          moduleCache[matchedName] = subMod;
+          const subCode = transpileBasicESM(allFiles[matchedName]);
+          const subFn = new Function("require", "module", "exports", "console", "Buffer", "process", subCode);
+          subFn(mockRequire, subMod, subMod.exports, { log: logCapture, info: logCapture, warn: logCapture, error: errorCapture }, mockBuffer, mockProcess);
+          return subMod.exports;
+        }
+        throw new Error(`Cannot find module '${mod}'`);
+      }
+
       return {};
     };
 
+    const moduleCache = {};
     const mockProcess = { version: "v20.11.0", platform: "linux", env: { PORT: "8000", NODE_ENV: "development" } };
     const moduleObj = { exports: {} };
     try {
-      const fn = new Function("require", "module", "exports", "console", "Buffer", "process", userCode);
+      const compiled = transpileBasicESM(userCode);
+      const fn = new Function("require", "module", "exports", "console", "Buffer", "process", compiled);
       fn(mockRequire, moduleObj, moduleObj.exports, { log: logCapture, info: logCapture, warn: logCapture, error: errorCapture }, mockBuffer, mockProcess);
       return { success: true, exported: moduleObj.exports };
     } catch (err) {
@@ -997,7 +1028,9 @@
 
     let executionOutput = null;
     if (q.section === "node") {
-      const res = await executeNodeCode(state.currentCode);
+      const entryFile = "index.js";
+      const entryCode = (state.files && state.files[entryFile] !== undefined) ? state.files[entryFile] : state.currentCode;
+      const res = await executeNodeCode(entryCode, state.files);
       executionOutput = res.exported || res;
     } else if (q.section === "sql") {
       executionOutput = executeSqlQuery(state.currentCode);
@@ -1111,19 +1144,96 @@
     });
   }
 
+  function getEntryFileName(q) {
+    if (q && q.section === "sql") return "query.sql";
+    if (q && q.section === "mongodb") return "query.js";
+    return "index.js";
+  }
+
+  function persistCurrentFiles(q) {
+    if (!q || !window.DIMBackendStorage) return;
+    const entry = getEntryFileName(q);
+    window.DIMBackendStorage.saveDraft(q.id, {
+      code: state.files[entry] !== undefined ? state.files[entry] : state.currentCode,
+      files: state.files,
+      activeFile: state.activeFile
+    });
+  }
+
+  function renderFileTabs() {
+    const tabsEl = byId("be-file-tabs");
+    const addBtn = byId("be-btn-add-file");
+    const q = currentQuestion();
+    if (!tabsEl || !q) return;
+
+    const entry = getEntryFileName(q);
+    const isNode = q.section === "node";
+    if (addBtn) addBtn.hidden = !isNode;
+
+    const names = Object.keys(state.files);
+    tabsEl.innerHTML = names.map(name => {
+      const isActive = name === state.activeFile;
+      const canClose = isNode && name !== entry;
+      return `<button type="button" class="be-file-tab ${isActive ? "active" : ""}" data-file="${name}">
+        <span>${name}</span>${canClose ? `<span class="be-file-close" data-close="${name}" title="Remove ${name}">×</span>` : ""}
+      </button>`;
+    }).join("");
+
+    tabsEl.querySelectorAll(".be-file-tab").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const closeName = e.target && e.target.dataset && e.target.dataset.close;
+        if (closeName) {
+          e.stopPropagation();
+          delete state.files[closeName];
+          if (state.activeFile === closeName) {
+            state.activeFile = entry;
+          }
+          state.currentCode = state.files[state.activeFile] || "";
+          const editor = byId("be-code-editor");
+          if (editor) editor.value = state.currentCode;
+          persistCurrentFiles(q);
+          renderFileTabs();
+          return;
+        }
+        const fileName = btn.dataset.file;
+        if (!fileName || fileName === state.activeFile) return;
+        state.files[state.activeFile] = state.currentCode;
+        state.activeFile = fileName;
+        state.currentCode = state.files[fileName] || "";
+        const editor = byId("be-code-editor");
+        if (editor) editor.value = state.currentCode;
+        persistCurrentFiles(q);
+        renderFileTabs();
+      });
+    });
+  }
+
   function loadCurrentQuestion() {
     const q = currentQuestion();
     if (!q) return;
 
-    // Load saved draft if present, else starter code
+    // Load saved draft (multi-file or single-file) if present, else starter code
     const storage = window.DIMBackendStorage;
     const prog = storage ? storage.getQuestionProgress(q.id) : null;
+    const entry = getEntryFileName(q);
+    const starter = (q.starterCode && (q.starterCode.js || q.starterCode.sql || q.starterCode.code)) || "";
 
-    if (prog && prog.draft && (prog.draft.code || prog.draft.js || prog.draft.sql)) {
-      state.currentCode = prog.draft.code || prog.draft.js || prog.draft.sql;
+    if (prog && prog.draft && prog.draft.files && typeof prog.draft.files === "object" && Object.keys(prog.draft.files).length > 0) {
+      state.files = { ...prog.draft.files };
+      state.activeFile = (prog.draft.activeFile && state.files[prog.draft.activeFile] !== undefined) ? prog.draft.activeFile : entry;
+      state.currentCode = state.files[state.activeFile] || "";
+    } else if (prog && prog.draft && (prog.draft.code || prog.draft.js || prog.draft.sql)) {
+      const code = prog.draft.code || prog.draft.js || prog.draft.sql;
+      state.files = { [entry]: code };
+      state.activeFile = entry;
+      state.currentCode = code;
     } else {
-      state.currentCode = (q.starterCode && (q.starterCode.js || q.starterCode.sql || q.starterCode.code)) || "";
+      state.files = { [entry]: starter };
+      state.activeFile = entry;
+      state.currentCode = starter;
     }
+
+    renderFileTabs();
 
     // Update Problem panel
     byId("be-problem-title").textContent = `Q${q.number}: ${q.title}`;
@@ -1584,12 +1694,11 @@
       let draftTimer = null;
       const syncCode = () => {
         state.currentCode = editor.value;
+        state.files[state.activeFile] = editor.value;
         clearTimeout(draftTimer);
         draftTimer = setTimeout(() => {
           const q = currentQuestion();
-          if (q && window.DIMBackendStorage) {
-            window.DIMBackendStorage.saveDraft(q.id, { code: state.currentCode });
-          }
+          persistCurrentFiles(q);
         }, 300);
       };
       editor.addEventListener("input", syncCode);
@@ -1734,15 +1843,39 @@
       submitBtn.addEventListener("click", handleSubmit);
     }
 
+    const addFileBtn = byId("be-btn-add-file");
+    if (addFileBtn && editor) {
+      addFileBtn.addEventListener("click", () => {
+        const q = currentQuestion();
+        if (!q || q.section !== "node") return;
+        let name = window.prompt("Enter new file name (e.g. math.js or utils/helper.js):", "math.js");
+        if (!name) return;
+        name = name.trim().replace(/^\.\//, "").replace(/^\//, "");
+        if (!name) return;
+        if (!name.endsWith(".js")) name += ".js";
+        if (state.files[name] !== undefined) {
+          showToast(`File '${name}' already exists.`, "error");
+          return;
+        }
+        state.files[state.activeFile] = editor.value;
+        state.files[name] = `// ${name}\n`;
+        state.activeFile = name;
+        state.currentCode = state.files[name];
+        editor.value = state.currentCode;
+        persistCurrentFiles(q);
+        renderFileTabs();
+        editor.focus();
+      });
+    }
+
     const formatBtn = byId("be-btn-format");
     if (formatBtn && editor) {
       formatBtn.addEventListener("click", () => {
         const q = currentQuestion();
         editor.value = formatDocumentCode(editor.value, q ? q.section : "node");
         state.currentCode = editor.value;
-        if (q && window.DIMBackendStorage) {
-          window.DIMBackendStorage.saveDraft(q.id, { code: state.currentCode });
-        }
+        state.files[state.activeFile] = editor.value;
+        persistCurrentFiles(q);
         showToast("Document formatted.", "success");
       });
     }
@@ -1760,8 +1893,14 @@
       resetBtn.addEventListener("click", () => {
         const q = currentQuestion();
         if (q && q.starterCode) {
-          state.currentCode = q.starterCode.js || q.starterCode.sql || q.starterCode.code || "";
+          const entry = getEntryFileName(q);
+          const starter = q.starterCode.js || q.starterCode.sql || q.starterCode.code || "";
+          state.files = { [entry]: starter };
+          state.activeFile = entry;
+          state.currentCode = starter;
           if (editor) editor.value = state.currentCode;
+          persistCurrentFiles(q);
+          renderFileTabs();
           showToast("Code reset to template.", "success");
         }
       });
