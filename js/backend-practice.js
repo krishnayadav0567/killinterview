@@ -1170,12 +1170,27 @@
     const isNode = q.section === "node";
     if (addBtn) addBtn.hidden = !isNode;
 
+    const activeLbl = byId("be-active-file-label");
+    if (activeLbl) activeLbl.textContent = state.activeFile;
+
+    const vfsEl = byId("be-vfs-list");
+    if (vfsEl) {
+      if (isNode) {
+        vfsEl.hidden = false;
+        vfsEl.innerHTML = `<div class="be-vfs-title">Virtual fs</div>` +
+          ["test.txt", "contacts.txt", "sample.txt"].map(f => `<div class="be-vfs-item">📝 ${f}</div>`).join("");
+      } else {
+        vfsEl.hidden = true;
+        vfsEl.innerHTML = "";
+      }
+    }
+
     const names = Object.keys(state.files);
     tabsEl.innerHTML = names.map(name => {
       const isActive = name === state.activeFile;
       const canClose = isNode && name !== entry;
-      return `<button type="button" class="be-file-tab ${isActive ? "active" : ""}" data-file="${name}">
-        <span>${name}</span>${canClose ? `<span class="be-file-close" data-close="${name}" title="Remove ${name}">×</span>` : ""}
+      return `<button type="button" class="be-file-tab ${isActive ? "active" : ""}" data-file="${name}" title="${name}">
+        <span class="be-file-name">📄 ${name}</span>${canClose ? `<span class="be-file-close" data-close="${name}" title="Remove ${name}">×</span>` : ""}
       </button>`;
     }).join("");
 
@@ -1841,6 +1856,14 @@
     const submitBtn = byId("be-btn-submit");
     if (submitBtn) {
       submitBtn.addEventListener("click", handleSubmit);
+    }
+
+    const toggleFilesBtn = byId("be-toggle-files");
+    const fileExplorer = byId("be-file-explorer");
+    if (toggleFilesBtn && fileExplorer) {
+      toggleFilesBtn.addEventListener("click", () => {
+        fileExplorer.classList.toggle("is-collapsed");
+      });
     }
 
     const addFileBtn = byId("be-btn-add-file");
